@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import request from 'supertest';
+import { createApp } from '../src/app';
 import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
 
 // Migration files are plain CommonJS (the format migrate-mongo expects).
@@ -112,10 +114,10 @@ describe('20261211000002-seed-admin', () => {
   it('can log in through the API after seeding', async () => {
     setAdminEnv();
     await seedAdmin.up(db());
-    const { createApp } = await import('../src/app');
-    const request = (await import('supertest')).default;
+
     const res = await request(createApp()).post('/api/auth/login').send({ email: 'admin@example.com', password: 'S3cure-Admin-Pass' });
     expect(res.status).toBe(200);
     expect(res.body.user.role).toBe('admin');
   });
 });
+

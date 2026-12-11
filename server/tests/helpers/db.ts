@@ -15,8 +15,9 @@ export async function connectTestDb(): Promise<void> {
 
 /** Empties every collection so tests stay independent. Call in afterEach. */
 export async function clearTestDb(): Promise<void> {
-  const { collections } = mongoose.connection;
-  await Promise.all(Object.values(collections).map((c) => c.deleteMany({})));
+  // Ask the server (not just registered Mongoose models) so raw-driver writes are cleared too.
+  const collections = await mongoose.connection.db!.listCollections().toArray();
+  await Promise.all(collections.map((c) => mongoose.connection.db!.collection(c.name).deleteMany({})));
 }
 
 /** Drops the throwaway database and disconnects. Call in afterAll. */
@@ -24,3 +25,4 @@ export async function disconnectTestDb(): Promise<void> {
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
 }
+
