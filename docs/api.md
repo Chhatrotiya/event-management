@@ -43,3 +43,26 @@ Event fields: `id, code, name, venue, category (concert|conference|sports|theatr
 Rules: event `code` is unique, case-insensitive (409 `Event code X already exists`); `date` must be in
 the future when creating/updating; seats cannot be edited through PUT (use add-seats, an atomic
 increment); unknown or malformed ids return 404; non-admins get 403, missing token 401.
+
+## Bookings (all require a Bearer access token)
+
+| Method | Path                      | Body          | Success |
+|--------|---------------------------|---------------|---------|
+| POST   | `/events/:id/book`        | `{ tickets }` (whole number >= 1) | 201 `{ booking }` |
+| GET    | `/bookings/me`            | —             | 200 `{ bookings }` newest first |
+| POST   | `/bookings/:id/cancel`    | —             | 200 `{ booking }` |
+
+Booking fields: `id, eventId, tickets, pricePerTicket, totalPrice, status (confirmed|cancelled),
+bookedAt, cancelledAt, canCancel, event { id, code, name, venue, category, date }`.
+
+Rules and errors:
+- `tickets` must be a whole number >= 1 ? 400 otherwise. More than the seats left ? 409
+  `Only N seats are available`; none left ? 409 `Event is sold out`; event already started ? 409.
+  Seats and bookings are unchanged on any failure.
+- `totalPrice` = ticket price at booking time x tickets, rounded to cents; later price changes do not affect it.
+- Seats are reserved with one conditional atomic update, so concurrent requests cannot oversell.
+- Cancel: only the booking's owner (403 otherwise, admins included), only before the event starts
+  (409), not twice (409). Cancelling returns the tickets to the event exactly once, even if
+  several cancel requests race.
+- `canCancel` is true only for confirmed bookings whose event has not started.
+- An event that has bookings cannot be deleted (409 `Event has bookings and cannot be deleted`).

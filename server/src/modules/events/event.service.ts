@@ -1,4 +1,6 @@
+import { isValidObjectId } from 'mongoose';
 import { ConflictError, NotFoundError } from '../../common/errors';
+import { bookingRepository } from '../bookings/booking.repository';
 import { EventDocument } from './event.model';
 import { eventRepository } from './event.repository';
 import { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.validation';
@@ -56,6 +58,9 @@ export const eventService = {
   },
 
   async remove(id: string): Promise<void> {
+    if (!isValidObjectId(id)) throw notFound();
+    // Deleting would orphan users' bookings, so events with any booking are kept.
+    if (await bookingRepository.existsForEvent(id)) throw new ConflictError('Event has bookings and cannot be deleted');
     if (!(await eventRepository.delete(id))) throw notFound();
   },
 
@@ -65,4 +70,5 @@ export const eventService = {
     return toPublicEvent(event);
   },
 };
+
 

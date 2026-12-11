@@ -31,7 +31,27 @@ export const eventRepository = {
 
   delete: (id: string) => (isValidObjectId(id) ? EventModel.findByIdAndDelete(id) : null),
 
+  findByIds: (ids: string[]) => EventModel.find({ _id: { $in: ids } }),
+
+  /**
+   * Atomically takes 	ickets seats, but only if the event has not started and has enough seats.
+   * Returns the updated event, or null if the condition failed (nothing is changed then).
+   */
+  reserveSeats: (id: string, tickets: number) =>
+    isValidObjectId(id)
+      ? EventModel.findOneAndUpdate(
+          { _id: id, date: { $gt: new Date() }, seatsAvailable: { $gte: tickets } },
+          { $inc: { seatsAvailable: -tickets } },
+          { new: true },
+        )
+      : null,
+
+  /** Gives seats back (cancellation, or rollback of a failed booking). */
+  releaseSeats: (id: string, tickets: number) =>
+    EventModel.findByIdAndUpdate(id, { $inc: { seatsAvailable: tickets } }, { new: true }),
+
   /** Atomically increases seats so concurrent admins cannot overwrite each other. */
   addSeats: (id: string, seats: number) =>
     isValidObjectId(id) ? EventModel.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { new: true }) : null,
 };
+

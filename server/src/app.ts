@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { config } from './common/config';
 import { authRouter } from './modules/auth/auth.routes';
 import { eventRouter } from './modules/events/event.routes';
+import { bookingRouter } from './modules/bookings/booking.routes';
 import { errorHandler, notFoundHandler } from './common/middleware/error-handler';
 
 /** Builds the Express app (no listening, no DB) so tests can import it directly. */
@@ -22,10 +23,12 @@ export function createApp(): Express {
 
   app.use('/api/auth', authRouter);
   app.use('/api/events', eventRouter);
+  app.use('/api', bookingRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
 }
+
 
 
