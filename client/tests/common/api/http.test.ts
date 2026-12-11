@@ -1,5 +1,5 @@
-import { ApiError, configureHttp, http } from './http';
-import { tokenStore } from './tokenStore';
+import { ApiError, configureHttp, http } from '@/common/api/http';
+import { tokenStore } from '@/common/api/tokenStore';
 
 /** Builds a fetch Response-like object for the mock. */
 const reply = (status: number, body?: unknown) =>
@@ -55,7 +55,7 @@ describe('http', () => {
 
   it('falls back to a generic message when the server is unreachable', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    const err = await http('/api/x').catch((e) => e);
+    const err = (await http('/api/x').catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.message).toMatch(/could not reach the server/i);
   });
@@ -148,3 +148,4 @@ describe('tokenStore', () => {
     expect(tokenStore.get()).toBeNull();
   });
 });
+
