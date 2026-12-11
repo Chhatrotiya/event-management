@@ -3,7 +3,7 @@ import { Button } from '@/common/components/Button';
 import { Modal } from '@/common/components/Modal';
 import { TextField } from '@/common/components/TextField';
 import { errorMessage } from '@/common/utils/errors';
-import { formatPrice } from '@/common/utils/format';
+import { formatDateTime, formatPrice } from '@/common/utils/format';
 import type { Event } from '@/modules/events/event.types';
 import { bookTickets } from './booking.api';
 import type { Booking } from './booking.types';
@@ -53,21 +53,21 @@ export function BookDialog({ event, onClose, onBooked, onError }: BookDialogProp
   };
 
   return (
-    <Modal title={`Book tickets for ${event.name}`} onClose={onClose}>
+    <Modal title={`Book tickets for ${event.name}`} description={`${event.venue} \u00b7 ${formatDateTime(event.date)}`} onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-4">
         {serverError && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800">
             {serverError}
           </p>
         )}
         <TextField label="Number of tickets" type="number" min={1} max={event.seatsAvailable} step={1} autoFocus value={tickets} error={fieldError} onChange={(e) => setTickets(e.target.value)} />
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-ink-500">
           {formatPrice(event.price)} per ticket · {event.seatsAvailable} seats left
         </p>
-        <p className="flex items-center justify-between rounded-lg bg-indigo-50 px-4 py-3 font-semibold text-indigo-900">
-          Total <span className="text-lg">{formatPrice(total)}</span>
+        <p className="flex items-center justify-between rounded-2xl bg-gold-50 px-5 py-4 text-sm font-semibold text-ink-700 ring-1 ring-gold-200">
+          Total <span className="font-display text-2xl font-bold text-brand-700">{formatPrice(total)}</span>
         </p>
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

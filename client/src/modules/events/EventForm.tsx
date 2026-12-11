@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/common/components/Button';
+import { Select, type SelectOption } from '@/common/components/Select';
+import { DatePicker } from '@/common/components/DatePicker';
 import { Modal } from '@/common/components/Modal';
 import { TextField } from '@/common/components/TextField';
 import { errorMessage } from '@/common/utils/errors';
 import type { FieldErrors } from '@/modules/auth/auth.validation';
 import { createEvent, updateEvent } from './event.api';
 import { toDateTimeLocal, validateEventForm, type EventFormValues } from './event.validation';
+import { categoryLabel, categoryStyles } from './categoryStyle';
 import { EVENT_CATEGORIES, type Event } from './event.types';
+
+const CATEGORY_OPTIONS: SelectOption[] = EVENT_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c), dot: categoryStyles[c].dot }));
 
 interface EventFormProps {
   /** Present when editing; absent when creating a new event. */
@@ -59,34 +64,23 @@ export function EventForm({ event, onSaved, onClose }: EventFormProps) {
 
   return (
     <Modal title={editing ? 'Edit event' : 'Add event'} onClose={onClose}>
-      <form onSubmit={submit} noValidate className="space-y-3">
+      <form onSubmit={submit} noValidate className="space-y-4">
         {serverError && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800">
             {serverError}
           </p>
         )}
         <TextField label="Event code" value={values.code} error={errors.code} onChange={set('code')} placeholder="e.g. ROCK-2027" />
         <TextField label="Name" value={values.name} error={errors.name} onChange={set('name')} />
         <TextField label="Venue" value={values.venue} error={errors.venue} onChange={set('venue')} />
-        <div>
-          <label htmlFor="event-category" className="mb-1 block text-sm font-medium text-slate-700">
-            Category
-          </label>
-          <select id="event-category" value={values.category} onChange={set('category')} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 capitalize shadow-sm outline-none focus:ring-2 focus:ring-indigo-500">
-            {EVENT_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-        <TextField label="Date and time" type="datetime-local" value={values.date} error={errors.date} onChange={set('date')} />
+        <Select label="Category" value={values.category} options={CATEGORY_OPTIONS} onChange={(category) => setValues({ ...values, category })} />
+        <DatePicker label="Date and time" withTime value={values.date} error={errors.date} onChange={(date) => setValues({ ...values, date })} />
         <div className={`grid gap-3 ${editing ? '' : 'grid-cols-2'}`}>
           <TextField label="Ticket price" type="number" min={0} step="0.01" value={values.price} error={errors.price} onChange={set('price')} />
           {!editing && <TextField label="Seats available" type="number" min={0} step={1} value={values.seatsAvailable} error={errors.seatsAvailable} onChange={set('seatsAvailable')} />}
         </div>
-        {editing && <p className="text-xs text-slate-500">To change the number of seats, use "Add seats" on the events list.</p>}
-        <div className="flex justify-end gap-2 pt-2">
+        {editing && <p className="rounded-xl bg-ink-50 px-3.5 py-2.5 text-xs text-ink-500">To change the number of seats, use "Add seats" on the events list.</p>}
+        <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

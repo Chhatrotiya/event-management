@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/common/components/Button';
+import { Icon } from '@/common/components/Icon';
 import { Modal } from '@/common/components/Modal';
 import { TextField } from '@/common/components/TextField';
 import { errorMessage } from '@/common/utils/errors';
@@ -39,13 +40,13 @@ export function AddSeatsDialog({ event, onAdded, onClose }: AddSeatsDialogProps)
     <Modal title={`Add seats to ${event.name}`} onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-4">
         {serverError && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800">
             {serverError}
           </p>
         )}
-        <p className="text-sm text-slate-500">Currently {event.seatsAvailable} seats available.</p>
+        <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm font-medium text-brand-800"><Icon name="users" />Currently {event.seatsAvailable} seats available.</p>
         <TextField label="Seats to add" type="number" min={1} step={1} autoFocus value={seats} error={fieldError} onChange={(e) => setSeats(e.target.value)} />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

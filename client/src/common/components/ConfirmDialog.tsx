@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { errorMessage } from '@/common/utils/errors';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 
 interface ConfirmDialogProps {
@@ -34,14 +35,19 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Can
 
   return (
     <Modal title={title} onClose={() => !busy && onClose()}>
-      <div className="space-y-4">
-        <div className="text-sm text-slate-600">{message}</div>
+      <div className="space-y-5">
+        <div className="flex gap-4">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${danger ? 'bg-rose-50 text-rose-600 ring-1 ring-rose-100' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'}`}>
+            <Icon name={danger ? 'alert' : 'info'} className="h-5 w-5" />
+          </span>
+          <div className="pt-0.5 text-sm leading-relaxed text-ink-600">{message}</div>
+        </div>
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {cancelLabel}
           </Button>

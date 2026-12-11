@@ -1,1 +1,128 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens. Palette: warm ivory paper, deep "ink" navy, pine-teal brand and a gold accent --
+ * a gala / box-office feel that stays calm and professional.
+ */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+
+  --color-paper: #fbf9f4;
+
+  --color-ink-50: #f4f6f8;
+  --color-ink-100: #e8edf0;
+  --color-ink-200: #d3dbe1;
+  --color-ink-300: #b0bdc7;
+  --color-ink-400: #8497a5;
+  --color-ink-500: #5e7788;
+  --color-ink-600: #3f5a6e;
+  --color-ink-700: #2a4457;
+  --color-ink-800: #1c3140;
+  --color-ink-900: #14232f;
+  --color-ink-950: #0e1a24;
+
+  --color-brand-50: #ecfaf7;
+  --color-brand-100: #c9f1ea;
+  --color-brand-200: #96e2d6;
+  --color-brand-300: #5fcdbf;
+  --color-brand-400: #2fb5a5;
+  --color-brand-500: #13998b;
+  --color-brand-600: #0c7f74;
+  --color-brand-700: #0b665e;
+  --color-brand-800: #0d514c;
+  --color-brand-900: #0e4340;
+  --color-brand-950: #052624;
+
+  --color-gold-50: #fdf8ec;
+  --color-gold-100: #faefd0;
+  --color-gold-200: #f4dda0;
+  --color-gold-300: #ecc467;
+  --color-gold-400: #e4aa3a;
+  --color-gold-500: #d68f1e;
+  --color-gold-600: #b96f16;
+  --color-gold-700: #985315;
+
+  --shadow-card: 0 1px 2px rgb(14 26 36 / 0.05), 0 8px 24px -12px rgb(14 26 36 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(14 26 36 / 0.06), 0 24px 40px -18px rgb(14 26 36 / 0.35);
+  --shadow-pop: 0 2px 6px rgb(14 26 36 / 0.08), 0 20px 44px -12px rgb(14 26 36 / 0.32);
+
+  --animate-pop: pop 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade: fade 0.18s ease-out;
+  --animate-slide: slide 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide {
+    from { opacity: 0.4; transform: translateX(32px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    accent-color: var(--color-brand-600);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--color-gold-200);
+    color: var(--color-ink-950);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+}
+
+@layer components {
+  /* Subtle dotted texture used on hero banners and event covers. */
+  .texture-dots {
+    background-image: radial-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1.2px);
+    background-size: 16px 16px;
+  }
+  /* Same texture for light backgrounds. */
+  .texture-dots-light {
+    background-image: radial-gradient(rgb(12 127 116 / 0.16) 1px, transparent 1.2px);
+    background-size: 18px 18px;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-200) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

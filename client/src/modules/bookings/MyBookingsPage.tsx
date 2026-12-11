@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/common/components/Button';
 import { ConfirmDialog } from '@/common/components/ConfirmDialog';
+import { EmptyState, ErrorAlert, Notice } from '@/common/components/Notice';
+import { PageHeader } from '@/common/components/PageHeader';
 import { Spinner } from '@/common/components/Spinner';
 import { errorMessage } from '@/common/utils/errors';
 import { cancelBooking, listMyBookings } from './booking.api';
@@ -40,42 +42,39 @@ export function MyBookingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <header className="mb-6">
-        <h1 className="text-3xl font-extrabold text-slate-900">My bookings</h1>
-        <p className="mt-1 text-slate-500">Everything you have booked, in one place.</p>
-      </header>
+    <div>
+      <PageHeader eyebrow="Your tickets" title="My bookings" subtitle="Everything you have booked, in one place." />
 
-      {notice && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-          {notice}
-        </p>
-      )}
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        {notice && <Notice className="mb-5" onDismiss={() => setNotice('')}>{notice}</Notice>}
 
-      {loading && <Spinner label="Loading bookings" />}
-      {!loading && error && (
-        <div role="alert" className="flex items-center justify-between gap-4 rounded-lg bg-red-50 px-4 py-3 text-red-700">
-          <span>{error}</span>
-          <Button variant="secondary" onClick={() => void load()}>
-            Retry
-          </Button>
-        </div>
-      )}
-      {!loading && !error && bookings.length === 0 && (
-        <div className="rounded-2xl bg-white py-16 text-center ring-1 ring-slate-200">
-          <p className="text-slate-500">You have no bookings yet.</p>
-          <Link to="/" className="mt-3 inline-block font-semibold text-indigo-600 hover:underline">
-            Browse events
-          </Link>
-        </div>
-      )}
-      {!loading && !error && bookings.length > 0 && (
-        <div className="space-y-4">
-          {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} onCancel={setCancelTarget} />
-          ))}
-        </div>
-      )}
+        {loading && <Spinner label="Loading bookings" />}
+        {!loading && error && (
+          <ErrorAlert
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                Retry
+              </Button>
+            }
+          >
+            {error}
+          </ErrorAlert>
+        )}
+        {!loading && !error && bookings.length === 0 && (
+          <EmptyState icon="ticket" title="You have no bookings yet.">
+            <Link to="/" className="mt-3 inline-block rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">
+              Browse events
+            </Link>
+          </EmptyState>
+        )}
+        {!loading && !error && bookings.length > 0 && (
+          <div className="space-y-4">
+            {bookings.map((booking) => (
+              <BookingCard key={booking.id} booking={booking} onCancel={setCancelTarget} />
+            ))}
+          </div>
+        )}
+      </div>
 
       {cancelTarget && (
         <ConfirmDialog
