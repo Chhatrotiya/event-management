@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
@@ -82,7 +82,7 @@ describe('App routing and guards', () => {
     auth.login.mockResolvedValue({ user: aliceUser });
     renderAt('/bookings');
     await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'Passw0rd!');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
   });
@@ -137,6 +137,61 @@ describe('Navbar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+describe('Mobile menu', () => {
+  const openMenu = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^menu$/i }));
+    return screen.getByRole('dialog', { name: /main menu/i });
+  };
+
+  it('opens a slide-in menu with the user, the role-aware links and sign out', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    const menu = within(await openMenu());
+    expect(menu.getByText('Alice')).toBeInTheDocument();
+    expect(menu.getByText('Member')).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Events' })).toHaveAttribute('href', '/');
+    expect(menu.getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '/bookings');
+    expect(menu.getByRole('button', { name: /sign out/i })).toBeInTheDocument();
+  });
+
+  it('shows Manage events instead of My bookings for the admin', async () => {
+    signInAs(adminUser);
+    renderAt('/');
+    const menu = within(await openMenu());
+    expect(menu.getByText('Administrator')).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Manage events' })).toBeInTheDocument();
+    expect(menu.queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument();
+  });
+
+  it('closes after choosing a link, and navigates', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await userEvent.click(within(await openMenu()).getByRole('link', { name: 'My bookings' }));
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /main menu/i })).not.toBeInTheDocument();
+  });
+
+  it('closes with the close button and the Escape key', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await openMenu();
+    await userEvent.click(screen.getByRole('button', { name: /close menu/i }));
+    expect(screen.queryByRole('dialog', { name: /main menu/i })).not.toBeInTheDocument();
+
+    await openMenu();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /main menu/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^menu$/i })).toHaveFocus();
+  });
+
+  it('signs out from the menu', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await userEvent.click(within(await openMenu()).getByRole('button', { name: /sign out/i }));
+    expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+    expect(auth.logout).toHaveBeenCalled();
   });
 });
 describe('Admin account (defined in the server .env, has no bookings)', () => {

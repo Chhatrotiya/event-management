@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/common/api/http';
 import * as eventApi from '@/modules/events/event.api';
 import { AdminEventsPage } from '@/modules/events/AdminEventsPage';
+import { pickDate } from '../../utils/datePicker';
 import { makeEvent } from '../../utils/fixtures';
 
 vi.mock('@/modules/events/event.api');
@@ -13,7 +14,7 @@ const tech = makeEvent({ id: 'e2', code: 'TS-1', name: 'Tech Summit', venue: 'Ex
 const FUTURE = '2030-05-01T18:30';
 
 const dialog = () => screen.getByRole('dialog');
-const setDate = (value: string) => fireEvent.change(within(dialog()).getByLabelText(/date and time/i), { target: { value } });
+const setDate = (value: string) => pickDate(within(dialog()).getByRole('button', { name: /date and time/i }), value);
 const type = async (label: RegExp, value: string) => {
   const input = within(dialog()).getByLabelText(label);
   await userEvent.clear(input);
@@ -23,8 +24,9 @@ const fillValidForm = async () => {
   await type(/event code/i, 'NEW-1');
   await type(/^name/i, 'Jazz Evening');
   await type(/venue/i, 'Blue Hall');
-  await userEvent.selectOptions(within(dialog()).getByLabelText(/category/i), 'theatre');
-  setDate(FUTURE);
+  await userEvent.click(within(dialog()).getByRole('combobox', { name: /category/i }));
+  await userEvent.click(screen.getByRole('option', { name: 'Theatre' }));
+  await setDate(FUTURE);
   await type(/ticket price/i, '750.5');
   await type(/seats available/i, '120');
 };
@@ -105,7 +107,7 @@ describe('AdminEventsPage - add event', () => {
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: /add event/i }));
     await fillValidForm();
-    setDate('2020-01-01T10:00');
+    await setDate('2020-01-01T10:00');
     await userEvent.click(within(dialog()).getByRole('button', { name: /create event/i }));
     expect(await within(dialog()).findByText(/date must be in the future/i)).toBeInTheDocument();
     expect(api.createEvent).not.toHaveBeenCalled();

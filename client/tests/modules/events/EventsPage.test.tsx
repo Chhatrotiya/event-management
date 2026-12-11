@@ -4,6 +4,7 @@ import { ApiError } from '@/common/api/http';
 import * as bookingApi from '@/modules/bookings/booking.api';
 import * as eventApi from '@/modules/events/event.api';
 import { EventsPage } from '@/modules/events/EventsPage';
+import { pickDate } from '../../utils/datePicker';
 import { makeEvent } from '../../utils/fixtures';
 
 vi.mock('@/modules/events/event.api');
@@ -43,58 +44,92 @@ describe('EventsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
   });
 
-  it('searches with the filled-in filters only', async () => {
+  it('searches live as the user types, across event name and city', async () => {
+    render(<EventsPage />);
+    await screen.findByRole('heading', { name: 'Rock Night' });
+    const box = screen.getByRole('searchbox', { name: /search events/i });
+
+    await userEvent.type(box, 'arena'); // matches the venue "City Arena"
+    expect(screen.getByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tech Summit' })).not.toBeInTheDocument();
+
+    await userEvent.clear(box);
+    await userEvent.type(box, 'TECH'); // matches the name, ignoring case
+    expect(screen.getByRole('heading', { name: 'Tech Summit' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Rock Night' })).not.toBeInTheDocument();
+    expect(events.searchEvents).not.toHaveBeenCalled(); // typing never hits the API
+  });
+
+  it('shows the empty state when nothing matches and recovers with the clear button', async () => {
+    render(<EventsPage />);
+    await screen.findByRole('heading', { name: 'Rock Night' });
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+    expect(screen.getByText(/no events match/i)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /clear search/i }));
+    expect(screen.getByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tech Summit' })).toBeInTheDocument();
+  });
+
+  it('applies the panel filters on the server and shows them as removable chips', async () => {
     events.searchEvents.mockResolvedValue([rock]);
     render(<EventsPage />);
     await screen.findByRole('heading', { name: 'Tech Summit' });
 
-    await userEvent.type(screen.getByLabelText(/event name/i), 'rock');
-    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'concert');
-    await userEvent.type(screen.getByLabelText(/max price/i), '600');
-    await userEvent.click(screen.getByRole('button', { name: /^search$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    const panel = within(screen.getByRole('dialog', { name: 'Filters' }));
+    await userEvent.click(panel.getByRole('combobox', { name: /category/i }));
+    await userEvent.click(screen.getByRole('option', { name: 'Concert' }));
+    await userEvent.type(panel.getByLabelText(/max price/i), '600');
+    await pickDate(panel.getByRole('button', { name: /^from/i }), '2027-02-01');
+    await pickDate(panel.getByRole('button', { name: /^to/i }), '2027-02-28');
+    await userEvent.click(panel.getByRole('button', { name: /show events/i }));
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tech Summit' })).not.toBeInTheDocument());
-    expect(events.searchEvents).toHaveBeenCalledWith({ name: 'rock', category: 'concert', maxPrice: '600' });
-    expect(screen.getByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
-  });
-
-  it('supports venue and date-range filters', async () => {
-    events.searchEvents.mockResolvedValue([]);
-    render(<EventsPage />);
-    await screen.findByRole('heading', { name: 'Rock Night' });
-
-    await userEvent.type(screen.getByLabelText(/venue/i), 'arena');
-    await userEvent.type(screen.getByLabelText(/^from/i), '2027-02-01');
-    await userEvent.type(screen.getByLabelText(/^to/i), '2027-02-28');
-    await userEvent.click(screen.getByRole('button', { name: /^search$/i }));
-
-    await waitFor(() => expect(events.searchEvents).toHaveBeenCalled());
-    expect(events.searchEvents).toHaveBeenCalledWith({ venue: 'arena', from: '2027-02-01', to: '2027-02-28' });
-    expect(await screen.findByText(/no events match/i)).toBeInTheDocument();
+    expect(events.searchEvents).toHaveBeenCalledWith({ category: 'concert', maxPrice: '600', from: '2027-02-01', to: '2027-02-28' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /filters/i })).toHaveTextContent('3'); // category + price + dates
+    expect(within(screen.getByRole('list', { name: /active filters/i })).getByText('Concert')).toBeInTheDocument();
   });
 
   it('rejects a minimum price above the maximum without calling the API', async () => {
     render(<EventsPage />);
     await screen.findByRole('heading', { name: 'Rock Night' });
+    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
     await userEvent.type(screen.getByLabelText(/min price/i), '900');
     await userEvent.type(screen.getByLabelText(/max price/i), '100');
-    await userEvent.click(screen.getByRole('button', { name: /^search$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /show events/i }));
     expect(await screen.findByText(/minimum price cannot exceed/i)).toBeInTheDocument();
     expect(events.searchEvents).not.toHaveBeenCalled();
   });
 
-  it('clears the filters and reloads the full list', async () => {
+  it('removes a filter chip and reloads the full list', async () => {
     events.searchEvents.mockResolvedValue([rock]);
     render(<EventsPage />);
     await screen.findByRole('heading', { name: 'Tech Summit' });
-    await userEvent.type(screen.getByLabelText(/event name/i), 'rock');
-    await userEvent.click(screen.getByRole('button', { name: /^search$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    await userEvent.type(screen.getByLabelText(/max price/i), '600');
+    await userEvent.click(screen.getByRole('button', { name: /show events/i }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tech Summit' })).not.toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole('button', { name: /clear/i }));
+    await userEvent.click(screen.getByRole('button', { name: /remove filter/i }));
 
     expect(await screen.findByRole('heading', { name: 'Tech Summit' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/event name/i)).toHaveValue('');
+    expect(events.listEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it('resets all panel filters from the panel', async () => {
+    events.searchEvents.mockResolvedValue([rock]);
+    render(<EventsPage />);
+    await screen.findByRole('heading', { name: 'Tech Summit' });
+    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    await userEvent.type(screen.getByLabelText(/max price/i), '600');
+    await userEvent.click(screen.getByRole('button', { name: /show events/i }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tech Summit' })).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /reset all/i }));
+    expect(await screen.findByRole('heading', { name: 'Tech Summit' })).toBeInTheDocument();
   });
 
   it('books tickets through the dialog, confirms, and refreshes the list', async () => {

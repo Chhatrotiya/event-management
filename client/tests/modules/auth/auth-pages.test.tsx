@@ -31,7 +31,7 @@ describe('LoginPage', () => {
     api.login.mockResolvedValue({ user: aliceUser });
     renderPage('login');
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'Passw0rd!');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(await screen.findByText('Home screen')).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('LoginPage', () => {
     api.login.mockRejectedValue(new ApiError(401, 'Invalid email or password'));
     renderPage('login');
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'wrong');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
@@ -61,7 +61,7 @@ describe('LoginPage', () => {
     api.login.mockReturnValue(new Promise(() => undefined));
     renderPage('login');
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'Passw0rd!');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: /signing in/i })).toBeDisabled());
   });
@@ -109,5 +109,27 @@ describe('RegisterPage', () => {
   it('links back to the login page', () => {
     renderPage('register');
     expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login');
+  });
+});
+
+describe('Password visibility toggle', () => {
+  it('shows and hides the typed password, and keeps the value', async () => {
+    renderPage('login');
+    const input = screen.getByLabelText(/^password$/i);
+    await userEvent.type(input, 'Passw0rd!');
+    expect(input).toHaveAttribute('type', 'password');
+
+    await userEvent.click(screen.getByRole('button', { name: /show password/i }));
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveValue('Passw0rd!');
+    expect(screen.getByRole('button', { name: /hide password/i })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: /hide password/i }));
+    expect(input).toHaveAttribute('type', 'password');
+  });
+
+  it('is only offered on password fields', () => {
+    renderPage('register');
+    expect(screen.getAllByRole('button', { name: /show password/i })).toHaveLength(1); // name and email have none
   });
 });

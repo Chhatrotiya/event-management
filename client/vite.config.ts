@@ -19,6 +19,8 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup.ts'],
     css: false,
+    // Form tests that drive the real date picker are slow when the whole suite runs in parallel.
+    testTimeout: 15000,
   },
 });
 
