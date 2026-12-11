@@ -1,13 +1,14 @@
 import { ApiError, configureHttp, http } from '@/common/api/http';
-import { tokenStore } from '@/common/api/tokenStore';
 
-/** Builds a fetch Response-like object for the mock. */
+/** Builds a fetch Response for the mock. */
 const reply = (status: number, body?: unknown) =>
   Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 
+type Init = RequestInit & { headers: Record<string, string> };
 const fetchMock = vi.fn();
 const onAuthLost = vi.fn();
-const lastCall = (n = 0) => fetchMock.mock.calls[n] as [string, RequestInit & { headers: Record<string, string> }];
+const lastCall = (n = 0) => fetchMock.mock.calls[n] as [string, Init];
+const expired = () => reply(401, { error: { message: 'Invalid or expired token' } });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -18,8 +19,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('http', () => {
-  it('sends JSON bodies and the bearer access token', async () => {
-    tokenStore.set({ accessToken: 'AT', refreshToken: 'RT' });
+  it('sends JSON bodies with the session cookie and the CSRF header, and never a bearer token', async () => {
     fetchMock.mockReturnValueOnce(reply(200, { ok: true }));
 
     const result = await http<{ ok: boolean }>('/api/things', { method: 'POST', body: { a: 1 } });
@@ -29,14 +29,10 @@ describe('http', () => {
     expect(url).toBe('/api/things');
     expect(init.method).toBe('POST');
     expect(init.body).toBe('{"a":1}');
-    expect(init.headers.Authorization).toBe('Bearer AT');
+    expect(init.credentials).toBe('include');
+    expect(init.headers['X-Requested-With']).toBe('XMLHttpRequest');
     expect(init.headers['Content-Type']).toBe('application/json');
-  });
-
-  it('omits Authorization when there is no token', async () => {
-    fetchMock.mockReturnValueOnce(reply(200, {}));
-    await http('/api/things');
-    expect(lastCall()[1].headers.Authorization).toBeUndefined();
+    expect(init.headers.Authorization).toBeUndefined();
   });
 
   it('returns undefined for 204 responses', async () => {
@@ -60,28 +56,33 @@ describe('http', () => {
     expect(err.message).toMatch(/could not reach the server/i);
   });
 
-  describe('token refresh', () => {
-    it('refreshes once on 401, stores the new pair and retries the request', async () => {
-      tokenStore.set({ accessToken: 'OLD', refreshToken: 'RT1' });
+  describe('session refresh (the refresh token is an httpOnly cookie the page cannot read)', () => {
+    it('refreshes once on 401 by calling the refresh endpoint with no token in the body, then retries', async () => {
       fetchMock
-        .mockReturnValueOnce(reply(401, { error: { message: 'Invalid or expired token' } }))
-        .mockReturnValueOnce(reply(200, { accessToken: 'NEW', refreshToken: 'RT2' }))
+        .mockReturnValueOnce(expired())
+        .mockReturnValueOnce(reply(204))
         .mockReturnValueOnce(reply(200, { events: [] }));
 
       const result = await http('/api/events');
 
       expect(result).toEqual({ events: [] });
-      expect(lastCall(1)[0]).toBe('/api/auth/refresh');
-      expect(lastCall(1)[1].body).toBe('{"refreshToken":"RT1"}');
-      expect(lastCall(2)[1].headers.Authorization).toBe('Bearer NEW');
-      expect(tokenStore.get()).toEqual({ accessToken: 'NEW', refreshToken: 'RT2' });
+      const [refreshUrl, refreshInit] = lastCall(1);
+      expect(refreshUrl).toBe('/api/auth/refresh');
+      expect(refreshInit.method).toBe('POST');
+      expect(refreshInit.body).toBeUndefined();
+      expect(refreshInit.credentials).toBe('include');
+      expect(refreshInit.headers['X-Requested-With']).toBe('XMLHttpRequest');
+      expect(lastCall(2)[0]).toBe('/api/events');
     });
 
     it('shares ONE refresh between parallel 401s (rotation would otherwise revoke the session)', async () => {
-      tokenStore.set({ accessToken: 'OLD', refreshToken: 'RT1' });
-      fetchMock.mockImplementation((url: string, init: { headers: Record<string, string> }) => {
-        if (url === '/api/auth/refresh') return reply(200, { accessToken: 'NEW', refreshToken: 'RT2' });
-        return init.headers.Authorization === 'Bearer NEW' ? reply(200, { ok: url }) : reply(401, { error: { message: 'expired' } });
+      let refreshed = false;
+      fetchMock.mockImplementation((url: string) => {
+        if (url === '/api/auth/refresh') {
+          refreshed = true;
+          return reply(204);
+        }
+        return refreshed ? reply(200, { ok: url }) : expired();
       });
 
       const results = await Promise.all([http('/api/a'), http('/api/b'), http('/api/c')]);
@@ -90,32 +91,50 @@ describe('http', () => {
       expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh')).toHaveLength(1);
     });
 
-    it('clears tokens and notifies when the refresh itself fails', async () => {
-      tokenStore.set({ accessToken: 'OLD', refreshToken: 'RT1' });
-      fetchMock
-        .mockReturnValueOnce(reply(401, { error: { message: 'expired' } }))
-        .mockReturnValueOnce(reply(401, { error: { message: 'Invalid or expired token' } }));
+    it('does not refresh again when another request already refreshed while this one was in flight', async () => {
+      let release!: () => void;
+      const slow = new Promise<Response>((resolve) => {
+        release = () => resolve(new Response(JSON.stringify({ error: { message: 'expired' } }), { status: 401 }));
+      });
+      let refreshes = 0;
+      let sawSlow = false;
+      fetchMock.mockImplementation((url: string) => {
+        if (url === '/api/auth/refresh') {
+          refreshes += 1;
+          return reply(204);
+        }
+        if (url === '/api/slow' && !sawSlow) {
+          sawSlow = true;
+          return slow;
+        }
+        if (url === '/api/fast' && refreshes === 0) return expired();
+        return reply(200, { ok: url });
+      });
+
+      const slowRequest = http('/api/slow');
+      await http('/api/fast'); // 401 -> refresh -> retried
+      release(); // the old-cookie request now fails with 401 after the session was already refreshed
+      expect(await slowRequest).toEqual({ ok: '/api/slow' });
+      expect(refreshes).toBe(1);
+    });
+
+    it('notifies the app when the refresh itself fails', async () => {
+      fetchMock.mockReturnValueOnce(expired()).mockReturnValueOnce(expired());
 
       const err = await http('/api/events').catch((e) => e);
 
       expect(err).toMatchObject({ status: 401 });
-      expect(tokenStore.get()).toBeNull();
       expect(onAuthLost).toHaveBeenCalledTimes(1);
     });
 
     it('does not retry more than once if the retried request is still 401', async () => {
-      tokenStore.set({ accessToken: 'OLD', refreshToken: 'RT1' });
-      fetchMock
-        .mockReturnValueOnce(reply(401, { error: { message: 'no' } }))
-        .mockReturnValueOnce(reply(200, { accessToken: 'NEW', refreshToken: 'RT2' }))
-        .mockReturnValueOnce(reply(401, { error: { message: 'still no' } }));
+      fetchMock.mockReturnValueOnce(expired()).mockReturnValueOnce(reply(204)).mockReturnValueOnce(expired());
 
       await expect(http('/api/events')).rejects.toMatchObject({ status: 401 });
       expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
     it('does not try to refresh for credential endpoints (wrong password is a plain 401)', async () => {
-      tokenStore.set({ accessToken: 'AT', refreshToken: 'RT' });
       fetchMock.mockReturnValueOnce(reply(401, { error: { message: 'Invalid email or password' } }));
 
       await expect(http('/api/auth/login', { method: 'POST', body: {}, skipAuth: true })).rejects.toMatchObject({
@@ -125,27 +144,12 @@ describe('http', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(onAuthLost).not.toHaveBeenCalled();
     });
+  });
 
-    it('fails straight away on 401 when there is no refresh token', async () => {
-      fetchMock.mockReturnValueOnce(reply(401, { error: { message: 'Authentication required' } }));
-      await expect(http('/api/events')).rejects.toMatchObject({ status: 401 });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
+  it('never writes anything to browser storage', async () => {
+    fetchMock.mockReturnValueOnce(expired()).mockReturnValueOnce(reply(204)).mockReturnValueOnce(reply(200, {}));
+    await http('/api/events');
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });
-
-describe('tokenStore', () => {
-  it('persists tokens in localStorage and clears them', () => {
-    expect(tokenStore.get()).toBeNull();
-    tokenStore.set({ accessToken: 'a', refreshToken: 'r' });
-    expect(tokenStore.get()).toEqual({ accessToken: 'a', refreshToken: 'r' });
-    tokenStore.clear();
-    expect(tokenStore.get()).toBeNull();
-  });
-
-  it('ignores corrupted storage', () => {
-    localStorage.setItem('eventful.tokens', '{not json');
-    expect(tokenStore.get()).toBeNull();
-  });
-});
-

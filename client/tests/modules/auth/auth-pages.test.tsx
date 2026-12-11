@@ -5,7 +5,7 @@ import { ApiError } from '@/common/api/http';
 import * as authApi from '@/modules/auth/auth.api';
 import { LoginPage } from '@/modules/auth/LoginPage';
 import { RegisterPage } from '@/modules/auth/RegisterPage';
-import { aliceUser, tokens } from '../../utils/fixtures';
+import { aliceUser } from '../../utils/fixtures';
 import { renderWithProviders } from '../../utils/render';
 
 vi.mock('@/modules/auth/auth.api');
@@ -21,11 +21,14 @@ const renderPage = (page: 'login' | 'register') =>
     { route: `/${page}` },
   );
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.me.mockRejectedValue(new Error('401')); // visitors have no session
+});
 
 describe('LoginPage', () => {
   it('signs in with the entered credentials and goes to the home page', async () => {
-    api.login.mockResolvedValue({ user: aliceUser, ...tokens });
+    api.login.mockResolvedValue({ user: aliceUser });
     renderPage('login');
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');
     await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
@@ -78,7 +81,7 @@ describe('RegisterPage', () => {
   };
 
   it('creates the account and goes to the home page', async () => {
-    api.register.mockResolvedValue({ user: aliceUser, ...tokens });
+    api.register.mockResolvedValue({ user: aliceUser });
     renderPage('register');
     await fill('Alice', 'alice@example.com', 'Passw0rd!');
     expect(await screen.findByText('Home screen')).toBeInTheDocument();

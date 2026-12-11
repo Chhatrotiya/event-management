@@ -1,10 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as http from '@/common/api/http';
-import { tokenStore } from '@/common/api/tokenStore';
 import * as authApi from '@/modules/auth/auth.api';
 import { AuthProvider, useAuth } from '@/modules/auth/AuthContext';
-import { aliceUser, tokens } from '../../utils/fixtures';
+import { aliceUser } from '../../utils/fixtures';
 
 vi.mock('@/modules/auth/auth.api');
 // Keep the real HTTP client but observe what the provider registers with it.
@@ -26,61 +25,57 @@ function Probe() {
 }
 const setup = () => render(<AuthProvider><Probe /></AuthProvider>);
 
-beforeEach(() => vi.resetAllMocks());
+const stored = () => localStorage.length + sessionStorage.length;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.me.mockRejectedValue(new Error('401')); // no session unless a test says otherwise
+});
 
 describe('AuthProvider', () => {
-  it('is anonymous when no tokens are stored (and never calls the API)', async () => {
-    setup();
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'));
-    expect(api.me).not.toHaveBeenCalled();
-  });
-
-  it('restores the session from stored tokens by loading the current user', async () => {
-    tokenStore.set(tokens);
+  it('asks the server who is signed in on load, since the session cookie is invisible to the page', async () => {
     api.me.mockResolvedValue(aliceUser);
     setup();
     expect(screen.getByTestId('status')).toHaveTextContent('loading');
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
     expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com');
+    expect(api.me).toHaveBeenCalledTimes(1);
   });
 
-  it('drops invalid stored tokens and becomes anonymous', async () => {
-    tokenStore.set(tokens);
-    api.me.mockRejectedValue(new Error('401'));
+  it('is anonymous when the server says there is no valid session', async () => {
     setup();
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'));
-    expect(tokenStore.get()).toBeNull();
+    expect(screen.getByTestId('user')).toHaveTextContent('nobody');
   });
 
-  it('login stores the tokens and exposes the user', async () => {
-    api.login.mockResolvedValue({ user: aliceUser, ...tokens });
+  it('login exposes the user and stores nothing in the browser', async () => {
+    api.login.mockResolvedValue({ user: aliceUser });
     setup();
     await userEvent.click(await screen.findByText('login'));
     await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('alice@example.com'));
     expect(api.login).toHaveBeenCalledWith('alice@example.com', 'Passw0rd!');
-    expect(tokenStore.get()).toEqual(tokens);
     expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
+    expect(stored()).toBe(0);
   });
 
   it('register signs the new user in', async () => {
-    api.register.mockResolvedValue({ user: aliceUser, ...tokens });
+    api.register.mockResolvedValue({ user: aliceUser });
     setup();
     await userEvent.click(await screen.findByText('register'));
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
     expect(api.register).toHaveBeenCalledWith('Alice', 'alice@example.com', 'Passw0rd!');
+    expect(stored()).toBe(0);
   });
 
-  it('a failed login leaves the user anonymous and stores nothing', async () => {
+  it('a failed login leaves the user anonymous', async () => {
     api.login.mockRejectedValue(new Error('Invalid email or password'));
     setup();
     await userEvent.click(await screen.findByText('login'));
     await waitFor(() => expect(api.login).toHaveBeenCalled());
     expect(screen.getByTestId('status')).toHaveTextContent('anonymous');
-    expect(tokenStore.get()).toBeNull();
   });
 
-  it('logout revokes the refresh token on the server and clears local state', async () => {
-    tokenStore.set(tokens);
+  it('logout asks the server to revoke the session (which clears the cookies) and resets local state', async () => {
     api.me.mockResolvedValue(aliceUser);
     api.logout.mockResolvedValue(undefined);
     setup();
@@ -89,32 +84,28 @@ describe('AuthProvider', () => {
     await userEvent.click(screen.getByText('logout'));
 
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'));
-    expect(api.logout).toHaveBeenCalledWith('RT');
-    expect(tokenStore.get()).toBeNull();
+    expect(api.logout).toHaveBeenCalledWith();
+    expect(screen.getByTestId('user')).toHaveTextContent('nobody');
   });
 
   it('logs out locally even if the server call fails', async () => {
-    tokenStore.set(tokens);
     api.me.mockResolvedValue(aliceUser);
     api.logout.mockRejectedValue(new Error('offline'));
     setup();
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
     await userEvent.click(screen.getByText('logout'));
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'));
-    expect(tokenStore.get()).toBeNull();
   });
 
   it('becomes anonymous when the HTTP layer reports the session is lost', async () => {
-    tokenStore.set(tokens);
     api.me.mockResolvedValue(aliceUser);
     setup();
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
 
     // The provider registers an onAuthLost handler with the HTTP client; invoke it as the client would
-    // after a failed token refresh.
+    // after a failed session refresh.
     const { onAuthLost } = vi.mocked(http.configureHttp).mock.calls.at(-1)![0];
     act(() => onAuthLost());
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('anonymous'));
   });
 });
-

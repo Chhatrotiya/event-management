@@ -4,7 +4,6 @@ import type { Event } from '@/modules/events/event.types';
 
 export const aliceUser: User = { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' };
 export const adminUser: User = { id: 'u2', name: 'Root', email: 'root@example.com', role: 'admin' };
-export const tokens = { accessToken: 'AT', refreshToken: 'RT' };
 
 const DAY = 24 * 60 * 60 * 1000;
 

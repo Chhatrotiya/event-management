@@ -2,11 +2,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
-import { tokenStore } from '@/common/api/tokenStore';
 import * as authApi from '@/modules/auth/auth.api';
 import * as bookingApi from '@/modules/bookings/booking.api';
 import * as eventApi from '@/modules/events/event.api';
-import { adminUser, aliceUser, makeBooking, makeEvent, tokens } from './utils/fixtures';
+import { adminUser, aliceUser, makeBooking, makeEvent } from './utils/fixtures';
 
 vi.mock('@/modules/auth/auth.api');
 vi.mock('@/modules/events/event.api');
@@ -21,14 +20,15 @@ const renderAt = (route: string) =>
       <App />
     </MemoryRouter>,
   );
+// The session lives in httpOnly cookies the page cannot see; the app learns who is signed in from /me.
 const signInAs = (user: typeof aliceUser) => {
-  tokenStore.set(tokens);
   auth.me.mockResolvedValue(user);
 };
 const nav = () => screen.getByRole('navigation');
 
 beforeEach(() => {
   vi.resetAllMocks();
+  auth.me.mockRejectedValue(new Error('401')); // anonymous unless a test signs in
   events.listEvents.mockResolvedValue([makeEvent({ name: 'Rock Night' })]);
   bookings.listMyBookings.mockResolvedValue([makeBooking()]);
   auth.logout.mockResolvedValue(undefined);
@@ -79,7 +79,7 @@ describe('App routing and guards', () => {
   });
 
   it('returns to the page the visitor originally asked for after signing in', async () => {
-    auth.login.mockResolvedValue({ user: aliceUser, ...tokens });
+    auth.login.mockResolvedValue({ user: aliceUser });
     renderAt('/bookings');
     await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com');
     await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
@@ -121,13 +121,13 @@ describe('Navbar', () => {
     expect(within(nav()).getByRole('link', { name: 'My bookings' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('signs out: revokes the session, clears tokens and returns to the login page', async () => {
+  it('signs out: revokes the session and returns to the login page', async () => {
     signInAs(aliceUser);
     renderAt('/');
     await userEvent.click(await screen.findByRole('button', { name: /sign out/i }));
     expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
-    expect(auth.logout).toHaveBeenCalledWith('RT');
-    await waitFor(() => expect(tokenStore.get()).toBeNull());
+    expect(auth.logout).toHaveBeenCalledWith();
+    expect(localStorage.length).toBe(0);
   });
 
   it('has a menu button that toggles the links on small screens', async () => {
