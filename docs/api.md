@@ -26,3 +26,20 @@ family (assumed theft). A token of the wrong type is rejected on either route.
 Notes: passwords are min 8 chars and stored as bcrypt hashes; emails are case-insensitive and
 unique (409 on duplicate); `role` in the register body is ignored (admins are created by
 migration/seed). Wrong password and unknown email return the same 401 message.
+
+## Events (all require a Bearer access token)
+
+Event fields: `id, code, name, venue, category (concert|conference|sports|theatre|other), date (ISO 8601), price, seatsAvailable`.
+
+| Method | Path                      | Role  | Body / query                                   | Success |
+|--------|---------------------------|-------|------------------------------------------------|---------|
+| GET    | `/events`                 | any   | —                                              | 200 `{ events }` upcoming only, soonest first, sold-out included |
+| GET    | `/events/search`          | any   | `name, venue` (partial, case-insensitive), `category`, `minPrice, maxPrice`, `from, to` | 200 `{ events }` (upcoming only) |
+| POST   | `/events`                 | admin | `{ code, name, venue, category, date, price, seatsAvailable }` | 201 `{ event }` |
+| PUT    | `/events/:id`             | admin | any of `code, name, venue, category, date, price` | 200 `{ event }` |
+| DELETE | `/events/:id`             | admin | —                                              | 204 |
+| POST   | `/events/:id/add-seats`   | admin | `{ seats }` (whole number >= 1)                | 200 `{ event }` |
+
+Rules: event `code` is unique, case-insensitive (409 `Event code X already exists`); `date` must be in
+the future when creating/updating; seats cannot be edited through PUT (use add-seats, an atomic
+increment); unknown or malformed ids return 404; non-admins get 403, missing token 401.

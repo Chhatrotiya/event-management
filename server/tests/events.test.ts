@@ -56,7 +56,7 @@ describe('POST /api/events', () => {
     await request(app).post('/api/events').set('Authorization', admin).send(validEvent);
     const res = await request(app).post('/api/events').set('Authorization', admin).send({ ...validEvent, code: 'rk-2027', name: 'Other' });
     expect(res.status).toBe(409);
-    expect(res.body.error.message).toMatch(/event code .* already exists/i);
+    expect(res.body.error.message).toBe('Event code RK-2027 already exists');
   });
 
   it.each([

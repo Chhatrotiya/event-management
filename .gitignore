@@ -40,8 +40,7 @@ test-results/
 playwright-report/
 
 # Editors / OS
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 .idea/
 .DS_Store
 Thumbs.db
