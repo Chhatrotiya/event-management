@@ -5,7 +5,7 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 
 - **Backend:** Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT access + refresh tokens
 - **Frontend:** React 19, TypeScript, Tailwind CSS 4, React Router, Vite
-- **Tests:** 273 automated tests (134 server, 139 client), written test-first - see [docs/test-report.md](docs/test-report.md)
+- **Tests:** 291 automated tests (155 server, 136 client), written test-first - see [docs/test-report.md](docs/test-report.md)
 - **Monorepo:** `server/`, `client/`, `docs/`, `prompts/`
 
 | Folder     | Purpose                                                        |
@@ -17,7 +17,7 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 
 ## Features
 
-- **Auth:** register and log in; short-lived access token (2 hours) plus a rotating refresh token (7 days)
+- **Auth:** register and log in; short-lived access token (2 hours) plus a rotating refresh token (7 days), both kept in httpOnly cookies (never in `localStorage`)
 - **Events:** list upcoming events, search by name, venue, category, price range and date range
 - **Booking:** choose a ticket count; seats decrease atomically; the Book button is disabled when sold out or started
 - **My Bookings:** see every booking, cancel the ones that can still be cancelled
@@ -175,7 +175,7 @@ client/
   src/
     App.tsx, main.tsx          route table / bootstrap
     app/                       navbar, layout, 404 page
-    common/                    http client, token store, shared components and utilities
+    common/                    http client (cookie session + refresh), shared components and utilities
     modules/
       auth/                    context, protected routes, login and register pages
       events/                  dashboard, filters, event card, admin page, forms
@@ -195,8 +195,8 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 |--------|------------------------------|--------|---------|
 | POST   | `/api/auth/register`         | public | Create a user and sign in |
 | POST   | `/api/auth/login`            | public | Sign in |
-| POST   | `/api/auth/refresh`          | public | Rotate the refresh token, get a new pair |
-| POST   | `/api/auth/logout`           | public | Revoke a refresh token |
+| POST   | `/api/auth/refresh`          | cookie | Rotate the refresh cookie; sets new cookies (204) |
+| POST   | `/api/auth/logout`           | cookie | Revoke the refresh token and clear both cookies |
 | GET    | `/api/auth/me`               | user   | Current user |
 | GET    | `/api/events`                | user   | Upcoming events |
 | GET    | `/api/events/search`         | user   | Search by name, venue, category, price range, date range |
@@ -229,9 +229,15 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
   index deletes expired tokens.
 - **No database transactions.** A standalone MongoDB has none, so booking reserves seats atomically
   first and releases them if saving the booking fails (tested).
-- **Tokens live in `localStorage`** on the client. That is simple but readable by injected scripts (XSS),
-  so access tokens are short-lived and refresh tokens rotate. An httpOnly cookie would be the next step.
-- **The client shares one token refresh** between parallel failing requests, because the server would
+- **Tokens live in httpOnly cookies, not `localStorage`.** The server sets `access_token` (2h, path `/api`)
+  and `refresh_token` (7d, path `/api/auth`) as `HttpOnly; SameSite=Strict` (plus `Secure` in production), so
+  page scripts - including injected ones (XSS) - can never read them. The login/register/refresh responses
+  contain no tokens, and the client stores nothing: on load it asks `GET /api/auth/me` who is signed in.
+- **CSRF protection.** Cookies are sent automatically, so writes authenticated by cookie must carry an
+  `X-Requested-With: XMLHttpRequest` header (403 otherwise). Cross-site forms cannot add it and cross-origin
+  `fetch` with it is stopped by CORS preflight; `SameSite=Strict` is a second layer. CORS allows credentials
+  only for `CORS_ORIGIN`. A `Authorization: Bearer` header is still accepted for non-browser clients.
+- **The client shares one session refresh** between parallel failing requests, because the server would
   treat two uses of the same refresh token as theft.
 - **Choices the brief left open:** search and listing only return upcoming events; `PUT` cannot change
   seats (use add-seats, an atomic increment); admins cannot create events in the past; an event with
@@ -242,7 +248,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 
 ## Testing
 
-- **273 tests, all passing:** 134 server (Jest, Supertest, real MongoDB) and 139 client (Vitest, React
+- **291 tests, all passing:** 155 server (Jest, Supertest, real MongoDB) and 136 client (Vitest, React
   Testing Library). Coverage: server 97.9% statements / 99.4% lines; client 98.6% statements.
 - Full per-file results and how to reproduce them: **[docs/test-report.md](docs/test-report.md)**.
 - **TDD history:** for each feature the failing tests are committed first (`test(...)`, red) and the

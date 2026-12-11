@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { configureHttp } from '@/common/api/http';
-import { tokenStore } from '@/common/api/tokenStore';
 import * as authApi from './auth.api';
 import type { AuthResult, User } from './auth.types';
 
@@ -19,11 +18,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 /** Holds the signed-in user for the whole app and restores the session on page load. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  // With stored tokens we must verify them before deciding; otherwise we are simply logged out.
-  const [status, setStatus] = useState<AuthStatus>(() => (tokenStore.get() ? 'loading' : 'anonymous'));
+  // The session cookie is invisible to the page, so on load we ask the server who is signed in.
+  const [status, setStatus] = useState<AuthStatus>('loading');
 
   const signOutLocally = useCallback(() => {
-    tokenStore.clear();
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -34,7 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [signOutLocally]);
 
   useEffect(() => {
-    if (!tokenStore.get()) return;
     let cancelled = false;
     authApi
       .me()
@@ -49,8 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [signOutLocally]);
 
-  const completeSignIn = useCallback(({ user: signedIn, accessToken, refreshToken }: AuthResult) => {
-    tokenStore.set({ accessToken, refreshToken });
+  const completeSignIn = useCallback(({ user: signedIn }: AuthResult) => {
     setUser(signedIn);
     setStatus('authenticated');
   }, []);
@@ -62,9 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password) => completeSignIn(await authApi.login(email, password)),
       register: async (name, email, password) => completeSignIn(await authApi.register(name, email, password)),
       logout: async () => {
-        const refreshToken = tokenStore.get()?.refreshToken;
         try {
-          if (refreshToken) await authApi.logout(refreshToken);
+          await authApi.logout();
         } catch {
           // Offline or already expired: signing out locally is still the right outcome.
         }
