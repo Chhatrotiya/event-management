@@ -58,35 +58,23 @@ describe('20261211000001-create-indexes', () => {
   });
 });
 
-describe('20261211000003-remove-db-admins', () => {
+describe('20261211000003-remove-db-admins (superseded)', () => {
   const users = () => db().collection('users');
-  const tokens = () => db().collection('refreshtokens');
 
-  it('deletes admin users and their refresh tokens but keeps normal users', async () => {
-    const admin = await users().insertOne({ email: 'old-admin@example.com', role: 'admin' });
-    const normal = await users().insertOne({ email: 'someone@example.com', role: 'user' });
-    await tokens().insertMany([
-      { userId: admin.insertedId, jti: 'a' },
-      { userId: normal.insertedId, jti: 'b' },
+  it('no longer deletes anything: the admin is a normal database user now', async () => {
+    await users().insertMany([
+      { email: 'admin@example.com', role: 'admin' },
+      { email: 'someone@example.com', role: 'user' },
     ]);
-
     await removeDbAdmins.up(db());
-
-    expect((await users().find().toArray()).map((u) => u.email)).toEqual(['someone@example.com']);
-    expect((await tokens().find().toArray()).map((t) => t.jti)).toEqual(['b']);
+    expect((await users().find().toArray()).map((u) => u.email).sort()).toEqual(['admin@example.com', 'someone@example.com']);
   });
 
-  it('is safe to run when there are no admins', async () => {
-    await users().insertOne({ email: 'someone@example.com', role: 'user' });
-    await expect(removeDbAdmins.up(db())).resolves.not.toThrow();
-    expect(await users().countDocuments()).toBe(1);
-  });
-
-  it('down is a no-op (deleted credentials are not restored)', async () => {
+  it('down is a no-op too', async () => {
     await expect(removeDbAdmins.down(db())).resolves.not.toThrow();
   });
 
-  it('no longer ships the seed-admin migration', () => {
+  it('no longer ships the seed-admin migration (use "npm run db:seed-admin")', () => {
     expect(() => require.resolve('../../migrations/20261211000002-seed-admin')).toThrow();
   });
 });

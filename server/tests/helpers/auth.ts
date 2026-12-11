@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { ADMIN_SUBJECT } from '../../src/modules/auth/admin-credentials';
+import { Types } from 'mongoose';
 import { signAccessToken } from '../../src/modules/auth/token.service';
 import { UserModel } from '../../src/modules/users/user.model';
 
@@ -14,8 +14,20 @@ export async function createUserWithToken(email = `user-${Date.now()}-${Math.ran
   return { user, token, authHeader: `Bearer ${token}` };
 }
 
-/** Access token for the .env admin (no database record exists for it). */
+/** Creates an admin user in the DB (like `npm run db:seed-admin` does) with a valid access token. */
+export async function createAdminWithToken(email = `admin-${Date.now()}-${Math.random()}@example.com`, password = 'Admin-Pass-1') {
+  const user = await UserModel.create({
+    name: 'Test admin',
+    email,
+    passwordHash: await bcrypt.hash(password, 4),
+    role: 'admin',
+  });
+  const token = signAccessToken(user.id, 'admin');
+  return { user, token, authHeader: `Bearer ${token}`, email, password };
+}
+
+/** Admin access token without a database row: enough for routes that only check the role. */
 export function createAdminToken() {
-  const token = signAccessToken(ADMIN_SUBJECT, 'admin');
+  const token = signAccessToken(new Types.ObjectId().toString(), 'admin');
   return { token, authHeader: `Bearer ${token}` };
 }

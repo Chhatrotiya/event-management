@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createApp } from '../../../src/app';
 import { BookingModel } from '../../../src/modules/bookings/booking.model';
 import { EventModel } from '../../../src/modules/events/event.model';
-import { createAdminToken, createUserWithToken } from '../../helpers/auth';
+import { createAdminWithToken, createUserWithToken } from '../../helpers/auth';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
@@ -11,7 +11,7 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY);
 
 let alice: Awaited<ReturnType<typeof createUserWithToken>>;
 let bob: Awaited<ReturnType<typeof createUserWithToken>>;
-let admin: ReturnType<typeof createAdminToken>;
+let admin: Awaited<ReturnType<typeof createAdminWithToken>>;
 
 const seedEvent = (overrides: Record<string, unknown> = {}) =>
   EventModel.create({ code: `EV-${Math.random()}`, name: 'Rock Night', venue: 'City Arena', category: 'concert', date: inDays(10), price: 500, seatsAvailable: 10, ...overrides });
@@ -26,7 +26,7 @@ beforeAll(connectTestDb);
 beforeEach(async () => {
   alice = await createUserWithToken('alice@example.com');
   bob = await createUserWithToken('bob@example.com');
-  admin = createAdminToken();
+  admin = await createAdminWithToken();
 });
 afterEach(clearTestDb);
 afterAll(disconnectTestDb);

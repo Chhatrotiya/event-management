@@ -99,7 +99,7 @@ describe('Navbar', () => {
     expect(within(nav()).queryByRole('link', { name: 'Manage events' })).not.toBeInTheDocument();
   });
 
-  it('shows the admin link only to admins', async () => {
+  it('shows the Manage events link only to admins', async () => {
     signInAs(adminUser);
     renderAt('/');
     await screen.findByRole('heading', { name: 'Upcoming events' });
@@ -156,13 +156,14 @@ describe('Mobile menu', () => {
     expect(menu.getByRole('button', { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it('shows Manage events instead of My bookings for the admin', async () => {
+  it('shows Manage events for the admin in addition to Events and My bookings', async () => {
     signInAs(adminUser);
     renderAt('/');
     const menu = within(await openMenu());
     expect(menu.getByText('Administrator')).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Events' })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'My bookings' })).toBeInTheDocument();
     expect(menu.getByRole('link', { name: 'Manage events' })).toBeInTheDocument();
-    expect(menu.queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument();
   });
 
   it('closes after choosing a link, and navigates', async () => {
@@ -194,27 +195,27 @@ describe('Mobile menu', () => {
     expect(auth.logout).toHaveBeenCalled();
   });
 });
-describe('Admin account (defined in the server .env, has no bookings)', () => {
-  it('has no "My bookings" link in the navbar', async () => {
+describe('Admin account (a normal user with the admin role)', () => {
+  it('has the My bookings link as well as Manage events in the navbar', async () => {
     signInAs(adminUser);
     renderAt('/');
     await screen.findByRole('heading', { name: 'Upcoming events' });
-    expect(within(nav()).queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument();
+    expect(within(nav()).getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '/bookings');
     expect(within(nav()).getByRole('link', { name: 'Manage events' })).toBeInTheDocument();
   });
 
-  it('browses events without a Book button', async () => {
+  it('can book tickets: the Book button is shown', async () => {
     signInAs(adminUser);
     renderAt('/');
-    expect(await screen.findByText('Rock Night')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /book tickets/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /book tickets/i })).toBeInTheDocument();
   });
 
-  it('is sent from /bookings to Manage events and never loads bookings', async () => {
+  it('opens its own bookings page instead of being redirected to Manage events', async () => {
     signInAs(adminUser);
     renderAt('/bookings');
-    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
-    expect(bookings.listMyBookings).not.toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
+    expect(bookings.listMyBookings).toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: 'Manage events' })).not.toBeInTheDocument();
   });
 
   it('still lets regular users book', async () => {
