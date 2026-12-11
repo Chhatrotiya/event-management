@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { ForbiddenError, UnauthorizedError } from '../../common/errors';
 import { UserRole } from '../users/user.model';
+import { ACCESS_COOKIE, assertCsrfHeader, readCookie } from './auth.cookies';
 import { verifyAccessToken } from './token.service';
 
 declare global {
@@ -13,11 +14,17 @@ declare global {
   }
 }
 
-/** Requires a valid `Authorization: Bearer <access token>` header. */
+/**
+ * Requires a valid access token: the httpOnly cookie (browser client) or, for other clients, a
+ * `Authorization: Bearer` header. Writes authenticated by cookie also need the CSRF header.
+ */
 export const authenticate = (req: Request, _res: Response, next: NextFunction) => {
-  const [scheme, token] = (req.headers.authorization ?? '').split(' ');
-  if (scheme !== 'Bearer' || !token) return next(new UnauthorizedError());
+  const [scheme, bearer] = (req.headers.authorization ?? '').split(' ');
+  const cookie = readCookie(req, ACCESS_COOKIE);
+  const token = scheme === 'Bearer' && bearer ? bearer : cookie;
+  if (!token) return next(new UnauthorizedError());
   try {
+    if (token === cookie && token !== bearer) assertCsrfHeader(req);
     const { sub, role } = verifyAccessToken(token);
     req.auth = { userId: sub, role };
     next();

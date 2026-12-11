@@ -8,8 +8,13 @@ Two JWTs are issued on register/login:
 
 | Token   | Lifetime | Secret               | Use                                        |
 |---------|----------|----------------------|--------------------------------------------|
-| access  | 2 hours  | `JWT_ACCESS_SECRET`  | `Authorization: Bearer <token>` on protected routes |
-| refresh | 7 days   | `JWT_REFRESH_SECRET` | Exchanged at `/auth/refresh` for a new pair |
+| access  | 2 hours  | `JWT_ACCESS_SECRET`  | `access_token` cookie (or `Authorization: Bearer`) on protected routes |
+| refresh | 7 days   | `JWT_REFRESH_SECRET` | `refresh_token` cookie, exchanged at `/auth/refresh` for a new pair |
+
+Tokens are **never in response bodies**: the server sets them as `HttpOnly; SameSite=Strict` cookies (`Secure`
+in production). `access_token` has path `/api`; `refresh_token` has path `/api/auth`. Writes authenticated by
+cookie (every non-GET request, including refresh and logout) must send `X-Requested-With: XMLHttpRequest`,
+otherwise 403 (CSRF defence). Requests using a `Authorization: Bearer` header do not need it.
 
 Refresh tokens are **rotated**: each use revokes the presented token and issues a new one. Only a
 SHA-256 hash is stored server-side. Re-using an already-rotated token revokes the whole token
@@ -17,11 +22,11 @@ family (assumed theft). A token of the wrong type is rejected on either route.
 
 | Method | Path             | Body                          | Success                                  |
 |--------|------------------|-------------------------------|------------------------------------------|
-| POST   | `/auth/register` | `{ name, email, password }`   | 201 `{ user, accessToken, refreshToken }` |
-| POST   | `/auth/login`    | `{ email, password }`         | 200 `{ user, accessToken, refreshToken }` |
-| POST   | `/auth/refresh`  | `{ refreshToken }`            | 200 `{ accessToken, refreshToken }`       |
-| POST   | `/auth/logout`   | `{ refreshToken }`            | 204 (idempotent)                          |
-| GET    | `/auth/me`       | — (Bearer access token)       | 200 `{ user }`                            |
+| POST   | `/auth/register` | `{ name, email, password }`   | 201 `{ user }` + sets both cookies        |
+| POST   | `/auth/login`    | `{ email, password }`         | 200 `{ user }` + sets both cookies        |
+| POST   | `/auth/refresh`  | — (refresh cookie)            | 204 + rotated cookies; 401 clears them    |
+| POST   | `/auth/logout`   | — (refresh cookie)            | 204, clears both cookies (idempotent)     |
+| GET    | `/auth/me`       | — (access cookie)             | 200 `{ user }`                            |
 
 Notes: passwords are min 8 chars and stored as bcrypt hashes; emails are case-insensitive and
 unique (409 on duplicate); `role` in the register body is ignored. The admin is not in the database: it
@@ -29,7 +34,7 @@ logs in with the `ADMIN_EMAIL`/`ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`) from 
 registered (409), and changing those values (plus a restart) invalidates its old credentials and tokens.
 The admin's `user.id` is `env-admin`; booking endpoints return 403 for it. Wrong password and unknown email return the same 401 message.
 
-## Events (all require a Bearer access token)
+## Events (all require an access token: cookie or Bearer)
 
 Event fields: `id, code, name, venue, category (concert|conference|sports|theatre|other), date (ISO 8601), price, seatsAvailable`.
 
@@ -46,7 +51,7 @@ Rules: event `code` is unique, case-insensitive (409 `Event code X already exist
 the future when creating/updating; seats cannot be edited through PUT (use add-seats, an atomic
 increment); unknown or malformed ids return 404; non-admins get 403, missing token 401.
 
-## Bookings (all require a Bearer access token)
+## Bookings (all require an access token: cookie or Bearer)
 
 | Method | Path                      | Body          | Success |
 |--------|---------------------------|---------------|---------|
