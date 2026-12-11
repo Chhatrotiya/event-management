@@ -11,3 +11,21 @@ Full-stack monorepo (Express + TypeScript, React + TypeScript, MongoDB).
 
 > Work in progress. Full setup instructions, screenshots, test report and the
 > "My AI Usage" section will be added as the project develops.
+
+## Running the server
+
+Requires Node 20+ and a local MongoDB (`mongodb://localhost:27017`).
+
+```bash
+cd server
+cp .env.example .env        # then set JWT_ACCESS_SECRET and JWT_REFRESH_SECRET to different long random strings
+npm install
+npm run migrate:up          # apply DB migrations
+npm run dev                 # API on http://localhost:4000
+npm test                    # run the test suite (uses an in-memory MongoDB, no setup needed)
+npm run test:coverage       # with coverage report
+```
+
+Server layout: `src/modules/<feature>/` holds each feature's routes, controller, service,
+repository, model and validation; `src/common/` holds shared config, errors and middleware.
+
