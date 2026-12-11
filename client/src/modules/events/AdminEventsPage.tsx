@@ -115,7 +115,7 @@ export function AdminEventsPage() {
                   <td className="px-4 py-3 capitalize text-slate-600">{event.category}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDateTime(event.date)}</td>
                   <td className="px-4 py-3 text-slate-800">{formatPrice(event.price)}</td>
-                  <td className="px-4 py-3">{event.seatsAvailable === 0 ? <span className="font-semibold text-red-600">Sold out</span> : event.seatsAvailable}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{event.seatsAvailable === 0 ? <span className="font-semibold text-red-600">Sold out</span> : event.seatsAvailable}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="inline-flex gap-2">
                       <Button variant="secondary" aria-label={`Edit ${event.name}`} onClick={() => setDialog({ kind: 'edit', event })}>
