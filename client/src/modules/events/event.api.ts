@@ -1,5 +1,5 @@
 import { http } from '@/common/api/http';
-import type { Event, SearchFilters } from './event.types';
+import type { Event, EventInput, NewEventInput, SearchFilters } from './event.types';
 
 export const listEvents = async () => (await http<{ events: Event[] }>('/api/events')).events;
 
@@ -17,3 +17,14 @@ export async function searchEvents(filters: SearchFilters): Promise<Event[]> {
   }
   return (await http<{ events: Event[] }>(`/api/events/search?${params}`)).events;
 }
+
+// Admin-only calls (the server rejects them with 403 for regular users).
+export const createEvent = async (input: NewEventInput) => (await http<{ event: Event }>('/api/events', { method: 'POST', body: input })).event;
+
+export const updateEvent = async (id: string, input: Partial<EventInput>) =>
+  (await http<{ event: Event }>(`/api/events/${id}`, { method: 'PUT', body: input })).event;
+
+export const deleteEvent = (id: string) => http<void>(`/api/events/${id}`, { method: 'DELETE' });
+
+export const addSeats = async (id: string, seats: number) =>
+  (await http<{ event: Event }>(`/api/events/${id}/add-seats`, { method: 'POST', body: { seats } })).event;

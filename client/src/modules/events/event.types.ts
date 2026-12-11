@@ -24,3 +24,18 @@ export interface SearchFilters {
   from?: string;
   to?: string;
 }
+
+/** Fields an admin can edit on an existing event (seats are changed with "add seats"). */
+export interface EventInput {
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  /** ISO 8601 start date and time. */
+  date: string;
+  price: number;
+}
+
+export interface NewEventInput extends EventInput {
+  seatsAvailable: number;
+}
