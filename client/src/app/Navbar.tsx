@@ -35,12 +35,14 @@ export function Navbar() {
           <NavLink to="/" end onClick={close} className={linkClass}>
             Events
           </NavLink>
-          <NavLink to="/bookings" onClick={close} className={linkClass}>
-            My bookings
-          </NavLink>
-          {user?.role === 'admin' && (
+          {/* The admin account is defined in the server .env and has no bookings. */}
+          {user?.role === 'admin' ? (
             <NavLink to="/admin/events" onClick={close} className={linkClass}>
               Manage events
+            </NavLink>
+          ) : (
+            <NavLink to="/bookings" onClick={close} className={linkClass}>
+              My bookings
             </NavLink>
           )}
           <span className="px-3 text-sm font-semibold text-white md:border-l md:border-white/30">{user?.name}</span>

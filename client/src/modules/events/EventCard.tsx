@@ -13,7 +13,7 @@ const categoryStyles: Record<EventCategory, string> = {
 
 const LOW_SEATS = 10;
 
-export function EventCard({ event, onBook }: { event: Event; onBook: (event: Event) => void }) {
+export function EventCard({ event, onBook }: { event: Event; onBook?: (event: Event) => void }) {
   const availability = getAvailability(event);
   const seatsText = event.seatsAvailable === 1 ? '1 seat left' : `${event.seatsAvailable} seats left`;
 
@@ -42,9 +42,11 @@ export function EventCard({ event, onBook }: { event: Event; onBook: (event: Eve
             <p className={`text-xs font-semibold ${event.seatsAvailable <= LOW_SEATS ? 'text-amber-600' : 'text-slate-500'}`}>{seatsText}</p>
           )}
         </div>
-        <Button disabled={!availability.canBook} onClick={() => onBook(event)} className="w-full">
-          {availability.label}
-        </Button>
+        {onBook && (
+          <Button disabled={!availability.canBook} onClick={() => onBook(event)} className="w-full">
+            {availability.label}
+          </Button>
+        )}
       </div>
     </article>
   );

@@ -10,7 +10,8 @@ import { EventCard } from './EventCard';
 import { EventFilters } from './EventFilters';
 
 /** Home page: upcoming events with search/filters and the booking flow. */
-export function EventsPage() {
+/** `canBook` is false for the admin account, which only manages events. */
+export function EventsPage({ canBook = true }: { canBook?: boolean }) {
   const [events, setEvents] = useState<Event[]>([]);
   const [filters, setFilters] = useState<SearchFilters>({});
   const [loading, setLoading] = useState(true);
@@ -83,7 +84,7 @@ export function EventsPage() {
         {!loading && !error && events.length > 0 && (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => (
-              <EventCard key={event.id} event={event} onBook={setBookingEvent} />
+              <EventCard key={event.id} event={event} onBook={canBook ? setBookingEvent : undefined} />
             ))}
           </div>
         )}
