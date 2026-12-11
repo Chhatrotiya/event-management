@@ -1,24 +1,17 @@
 import mongoose from 'mongoose';
-import request from 'supertest';
-import { createApp } from '../../src/app';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 
 // Migration files are plain CommonJS (the format migrate-mongo expects).
 /* eslint-disable @typescript-eslint/no-require-imports */
 const createIndexes = require('../../migrations/20261211000001-create-indexes');
-const seedAdmin = require('../../migrations/20261211000002-seed-admin');
+const removeDbAdmins = require('../../migrations/20261211000003-remove-db-admins');
 
 const db = () => mongoose.connection.db!;
 const indexKeys = async (collection: string) =>
   (await db().collection(collection).indexes()).map((i) => ({ key: JSON.stringify(i.key), unique: !!i.unique, ttl: i.expireAfterSeconds }));
 
 beforeAll(connectTestDb);
-afterEach(async () => {
-  await clearTestDb();
-  delete process.env.ADMIN_EMAIL;
-  delete process.env.ADMIN_PASSWORD;
-  delete process.env.ADMIN_NAME;
-});
+afterEach(clearTestDb);
 afterAll(disconnectTestDb);
 
 describe('20261211000001-create-indexes', () => {
@@ -65,60 +58,35 @@ describe('20261211000001-create-indexes', () => {
   });
 });
 
-describe('20261211000002-seed-admin', () => {
-  const setAdminEnv = () => {
-    process.env.ADMIN_EMAIL = 'Admin@Example.com';
-    process.env.ADMIN_PASSWORD = 'S3cure-Admin-Pass';
-    process.env.ADMIN_NAME = 'Site Admin';
-  };
+describe('20261211000003-remove-db-admins', () => {
+  const users = () => db().collection('users');
+  const tokens = () => db().collection('refreshtokens');
 
-  it('creates an admin with a hashed password and a lower-cased email', async () => {
-    setAdminEnv();
-    await seedAdmin.up(db());
-    const admin = await db().collection('users').findOne({ email: 'admin@example.com' });
-    expect(admin).toMatchObject({ name: 'Site Admin', role: 'admin' });
-    expect(admin?.passwordHash).toMatch(/^\$2[aby]\$/);
-    expect(JSON.stringify(admin)).not.toContain('S3cure-Admin-Pass');
+  it('deletes admin users and their refresh tokens but keeps normal users', async () => {
+    const admin = await users().insertOne({ email: 'old-admin@example.com', role: 'admin' });
+    const normal = await users().insertOne({ email: 'someone@example.com', role: 'user' });
+    await tokens().insertMany([
+      { userId: admin.insertedId, jti: 'a' },
+      { userId: normal.insertedId, jti: 'b' },
+    ]);
+
+    await removeDbAdmins.up(db());
+
+    expect((await users().find().toArray()).map((u) => u.email)).toEqual(['someone@example.com']);
+    expect((await tokens().find().toArray()).map((t) => t.jti)).toEqual(['b']);
   });
 
-  it('is idempotent and never overwrites an existing user', async () => {
-    setAdminEnv();
-    await seedAdmin.up(db());
-    const before = await db().collection('users').findOne({ email: 'admin@example.com' });
-    process.env.ADMIN_PASSWORD = 'a-different-password';
-    await seedAdmin.up(db());
-    expect(await db().collection('users').countDocuments()).toBe(1);
-    expect((await db().collection('users').findOne({ email: 'admin@example.com' }))?.passwordHash).toBe(before?.passwordHash);
+  it('is safe to run when there are no admins', async () => {
+    await users().insertOne({ email: 'someone@example.com', role: 'user' });
+    await expect(removeDbAdmins.up(db())).resolves.not.toThrow();
+    expect(await users().countDocuments()).toBe(1);
   });
 
-  it('does nothing when ADMIN_EMAIL / ADMIN_PASSWORD are not set', async () => {
-    await seedAdmin.up(db());
-    expect(await db().collection('users').countDocuments()).toBe(0);
+  it('down is a no-op (deleted credentials are not restored)', async () => {
+    await expect(removeDbAdmins.down(db())).resolves.not.toThrow();
   });
 
-  it('refuses a weak password', async () => {
-    process.env.ADMIN_EMAIL = 'admin@example.com';
-    process.env.ADMIN_PASSWORD = 'short';
-    await expect(seedAdmin.up(db())).rejects.toThrow(/at least 8/i);
-  });
-
-  it('down removes only the seeded admin', async () => {
-    setAdminEnv();
-    await db().collection('users').insertOne({ email: 'someone@example.com', role: 'user' });
-    await seedAdmin.up(db());
-    await seedAdmin.down(db());
-    const emails = (await db().collection('users').find().toArray()).map((u) => u.email);
-    expect(emails).toEqual(['someone@example.com']);
-  });
-
-  it('can log in through the API after seeding', async () => {
-    setAdminEnv();
-    await seedAdmin.up(db());
-
-    const res = await request(createApp()).post('/api/auth/login').send({ email: 'admin@example.com', password: 'S3cure-Admin-Pass' });
-    expect(res.status).toBe(200);
-    expect(res.body.user.role).toBe('admin');
+  it('no longer ships the seed-admin migration', () => {
+    expect(() => require.resolve('../../migrations/20261211000002-seed-admin')).toThrow();
   });
 });
-
-
