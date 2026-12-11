@@ -15,7 +15,7 @@ afterAll(disconnectTestDb);
 describe('booking failure recovery', () => {
   it('gives the seats back if the booking record cannot be saved', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { authHeader } = await createUserWithToken('user');
+    const { authHeader } = await createUserWithToken();
     const event = await EventModel.create({ code: 'R1', name: 'E', venue: 'V', category: 'concert', date: new Date(Date.now() + 86_400_000), price: 10, seatsAvailable: 5 });
     jest.spyOn(bookingRepository, 'create').mockRejectedValueOnce(new Error('db down'));
 

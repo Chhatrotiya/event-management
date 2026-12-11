@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createApp } from '../../../src/app';
 import { BookingModel } from '../../../src/modules/bookings/booking.model';
 import { EventModel } from '../../../src/modules/events/event.model';
-import { createUserWithToken } from '../../helpers/auth';
+import { createAdminToken, createUserWithToken } from '../../helpers/auth';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
@@ -11,22 +11,22 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY);
 
 let alice: Awaited<ReturnType<typeof createUserWithToken>>;
 let bob: Awaited<ReturnType<typeof createUserWithToken>>;
-let admin: Awaited<ReturnType<typeof createUserWithToken>>;
+let admin: ReturnType<typeof createAdminToken>;
 
 const seedEvent = (overrides: Record<string, unknown> = {}) =>
   EventModel.create({ code: `EV-${Math.random()}`, name: 'Rock Night', venue: 'City Arena', category: 'concert', date: inDays(10), price: 500, seatsAvailable: 10, ...overrides });
 
-const book = (eventId: string, tickets: unknown, who = alice) =>
+const book = (eventId: string, tickets: unknown, who: { authHeader: string } = alice) =>
   request(app).post(`/api/events/${eventId}/book`).set('Authorization', who.authHeader).send({ tickets });
-const cancel = (bookingId: string, who = alice) =>
+const cancel = (bookingId: string, who: { authHeader: string } = alice) =>
   request(app).post(`/api/bookings/${bookingId}/cancel`).set('Authorization', who.authHeader);
 const seatsOf = async (eventId: string) => (await EventModel.findById(eventId))!.seatsAvailable;
 
 beforeAll(connectTestDb);
 beforeEach(async () => {
-  alice = await createUserWithToken('user', 'alice@example.com');
-  bob = await createUserWithToken('user', 'bob@example.com');
-  admin = await createUserWithToken('admin', 'admin@example.com');
+  alice = await createUserWithToken('alice@example.com');
+  bob = await createUserWithToken('bob@example.com');
+  admin = createAdminToken();
 });
 afterEach(clearTestDb);
 afterAll(disconnectTestDb);

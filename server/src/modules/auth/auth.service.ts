@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { ConflictError, UnauthorizedError } from '../../common/errors';
 import { PublicUser, toPublicUser, userRepository } from '../users/user.repository';
+import { ADMIN_SUBJECT, getAdminProfile, isAdminEmail, verifyAdminLogin } from './admin-credentials';
 import { LoginInput, RegisterInput } from './auth.validation';
 import { RefreshTokenModel } from './refresh-token.model';
 import { hashToken, signAccessToken, signRefreshToken, verifyRefreshToken } from './token.service';
@@ -33,7 +34,8 @@ async function issueTokens(userId: string, role: 'user' | 'admin', family?: stri
 
 export const authService = {
   async register(input: RegisterInput): Promise<AuthResult> {
-    if (await userRepository.findByEmail(input.email)) throw new ConflictError('Email already registered');
+    // The admin email belongs to the .env admin and can never be claimed by a normal user.
+    if (isAdminEmail(input.email) || (await userRepository.findByEmail(input.email))) throw new ConflictError('Email already registered');
     const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
     try {
       // Role is never taken from the client: self-registered users are always plain users.
@@ -47,9 +49,16 @@ export const authService = {
   },
 
   async login(input: LoginInput): Promise<AuthResult> {
+    // Admin: verified against .env only, never against the database.
+    if (isAdminEmail(input.email)) {
+      const profile = getAdminProfile();
+      if (!profile || !(await verifyAdminLogin(input.email, input.password))) throw new UnauthorizedError(INVALID_CREDENTIALS);
+      return { user: profile, ...(await issueTokens(ADMIN_SUBJECT, 'admin')) };
+    }
     const user = await userRepository.findByEmail(input.email);
     const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !matches) throw new UnauthorizedError(INVALID_CREDENTIALS);
+    // Database users are never admins; a leftover admin row cannot log in.
+    if (!user || !matches || user.role !== 'user') throw new UnauthorizedError(INVALID_CREDENTIALS);
     return { user: toPublicUser(user), ...(await issueTokens(user.id, user.role)) };
   },
 
@@ -70,8 +79,9 @@ export const authService = {
       throw new UnauthorizedError('Invalid or expired token');
     }
 
+    if (payload.sub === ADMIN_SUBJECT) return issueTokens(ADMIN_SUBJECT, 'admin', payload.family);
     const user = await userRepository.findById(payload.sub);
-    if (!user) throw new UnauthorizedError('Invalid or expired token');
+    if (!user || user.role !== 'user') throw new UnauthorizedError('Invalid or expired token');
     return issueTokens(user.id, user.role, payload.family);
   },
 
@@ -86,8 +96,13 @@ export const authService = {
   },
 
   async getUser(id: string): Promise<PublicUser> {
+    if (id === ADMIN_SUBJECT) {
+      const profile = getAdminProfile();
+      if (!profile) throw new UnauthorizedError('User no longer exists');
+      return profile;
+    }
     const user = await userRepository.findById(id);
-    if (!user) throw new UnauthorizedError('User no longer exists');
+    if (!user || user.role !== 'user') throw new UnauthorizedError('User no longer exists');
     return toPublicUser(user);
   },
 };

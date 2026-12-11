@@ -7,7 +7,8 @@ import { Schema, model } from 'mongoose';
  */
 const refreshTokenSchema = new Schema(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    // A user id, or 'env-admin' for the .env-defined administrator (who has no database record).
+    userId: { type: String, required: true, index: true },
     jti: { type: String, required: true, unique: true },
     familyId: { type: String, required: true, index: true },
     tokenHash: { type: String, required: true },

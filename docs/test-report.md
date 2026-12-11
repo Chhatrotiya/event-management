@@ -4,9 +4,9 @@ Generated on 2026-12-11 from a clean run of both suites.
 
 | Suite  | Runner                         | Test files | Tests | Passed | Failed |
 |--------|--------------------------------|-----------:|------:|-------:|-------:|
-| Server | Jest 30 + Supertest + ts-jest  | 9          | 106   | 106    | 0      |
-| Client | Vitest 3 + React Testing Library | 17       | 135   | 135    | 0      |
-| **Total** |                             | **26**     | **241** | **241** | **0** |
+| Server | Jest 30 + Supertest + ts-jest  | 10         | 134   | 134    | 0      |
+| Client | Vitest 3 + React Testing Library | 17       | 139   | 139    | 0      |
+| **Total** |                             | **27**     | **273** | **273** | **0** |
 
 Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
@@ -21,7 +21,7 @@ Not measured: `server/src/server.ts` (process entry point, excluded in `jest.con
 `client/src/main.tsx` (the browser bootstrap). The remaining server branch gaps are default values in
 the config and error-class constructors.
 
-## Server (106 tests)
+## Server (134 tests)
 
 The server tests are integration tests: they call the real Express app with Supertest and talk to a real
 MongoDB in a throwaway database (`event_management_test_<pid>`, dropped after the run). Nothing is
@@ -34,16 +34,17 @@ mocked except one deliberate failure injection.
 | `modules/events/events.test.ts`                   | 39 | Admin-only CRUD, unique case-insensitive event code (409), field validation, upcoming-only listing, search filters (name, venue, category, price range, date range), add-seats rules |
 | `modules/bookings/bookings.test.ts`               | 27 | Ticket validation, price snapshot and cent rounding, seat accounting, sold-out and started-event rules, no overselling under 12 parallel requests, owner-only cancel, seats returned exactly once, `canCancel` flag |
 | `modules/bookings/booking-recovery.test.ts`       | 1  | Seats are given back if the booking record cannot be saved |
-| `migrations/migrations.test.ts`                   | 10 | Index migration (idempotent, reversible, enforced by the DB) and admin seed (hashed, idempotent, skipped when unset, rejects weak passwords, can log in) |
+| `modules/auth/admin-auth.test.ts`                 | 30 | `.env`-only admin: login without a DB record, case/whitespace, hash mode, same 401 as unknown email, changed or removed credentials kill old logins and tokens, refresh rotation/replay, reserved email, legacy DB admin rows refused, admin cannot book, credential-version and start-up validation |
+| `migrations/migrations.test.ts`                   | 8  | Index migration (idempotent, reversible, enforced by the DB) and legacy admin cleanup (removes admin users and their tokens, keeps normal users, safe to re-run) |
 | `common/error-handler.test.ts`                    | 1  | Unexpected errors become a generic 500 and leak nothing |
 | `common/db.test.ts`                               | 1  | Test database connection helper works |
 | `app/health.test.ts`                              | 2  | Health endpoint and JSON 404 |
 
-## Client (135 tests)
+## Client (139 tests)
 
 | File                                              | Tests | What it proves |
 |---------------------------------------------------|------:|----------------|
-| `App.test.tsx`                                    | 16 | Whole-app routing: guards for visitors/users/admins, 404, return-to-page after login, navbar by role, sign out, mobile menu |
+| `App.test.tsx`                                    | 20 | Whole-app routing: guards for visitors/users/admins, 404, return-to-page after login, navbar by role, sign out, mobile menu, env admin has no bookings UI (no My bookings link, no Book button, /bookings redirects) |
 | `common/api/http.test.ts`                         | 13 | Bearer auth, ApiError mapping, one shared token refresh for parallel 401s, retry once, session-lost callback, token storage |
 | `common/components/ConfirmDialog.test.tsx`        | 6  | Confirm flow, inline errors, double-submit guard |
 | `common/utils/format.test.ts`                     | 2  | Price and date formatting |

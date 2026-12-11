@@ -9,10 +9,11 @@
     "start": "node dist/server.js",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
-    "migrate:create": "migrate-mongo create",
-    "migrate:up": "migrate-mongo up",
-    "migrate:down": "migrate-mongo down",
-    "migrate:status": "migrate-mongo status"
+    "db:migrate": "migrate-mongo up",
+    "db:rollback": "migrate-mongo down",
+    "db:status": "migrate-mongo status",
+    "db:create": "migrate-mongo create",
+    "hash-password": "node scripts/hash-password.js"
   },
   "license": "ISC",
   "dependencies": {

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../../../src/app';
 import { EventModel } from '../../../src/modules/events/event.model';
-import { createUserWithToken } from '../../helpers/auth';
+import { createAdminToken, createUserWithToken } from '../../helpers/auth';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
@@ -27,8 +27,8 @@ const seedEvent = (overrides: Record<string, unknown> = {}) =>
 
 beforeAll(connectTestDb);
 beforeEach(async () => {
-  admin = (await createUserWithToken('admin')).authHeader;
-  user = (await createUserWithToken('user')).authHeader;
+  admin = createAdminToken().authHeader;
+  user = (await createUserWithToken()).authHeader;
 });
 afterEach(clearTestDb);
 afterAll(disconnectTestDb);
