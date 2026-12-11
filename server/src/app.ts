@@ -3,6 +3,7 @@ import express, { Express } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './common/config';
+import { authRouter } from './modules/auth/auth.routes';
 import { errorHandler, notFoundHandler } from './common/middleware/error-handler';
 
 /** Builds the Express app (no listening, no DB) so tests can import it directly. */
@@ -18,7 +19,10 @@ export function createApp(): Express {
     res.json({ status: 'ok' });
   });
 
+  app.use('/api/auth', authRouter);
+
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
 }
+
