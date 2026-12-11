@@ -139,3 +139,32 @@ describe('Navbar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
   });
 });
+describe('Admin account (defined in the server .env, has no bookings)', () => {
+  it('has no "My bookings" link in the navbar', async () => {
+    signInAs(adminUser);
+    renderAt('/');
+    await screen.findByRole('heading', { name: 'Upcoming events' });
+    expect(within(nav()).queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument();
+    expect(within(nav()).getByRole('link', { name: 'Manage events' })).toBeInTheDocument();
+  });
+
+  it('browses events without a Book button', async () => {
+    signInAs(adminUser);
+    renderAt('/');
+    expect(await screen.findByText('Rock Night')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /book tickets/i })).not.toBeInTheDocument();
+  });
+
+  it('is sent from /bookings to Manage events and never loads bookings', async () => {
+    signInAs(adminUser);
+    renderAt('/bookings');
+    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
+    expect(bookings.listMyBookings).not.toHaveBeenCalled();
+  });
+
+  it('still lets regular users book', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    expect(await screen.findByRole('button', { name: /book tickets/i })).toBeInTheDocument();
+  });
+});
