@@ -1,10 +1,141 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
+import { tokenStore } from '@/common/api/tokenStore';
+import * as authApi from '@/modules/auth/auth.api';
+import * as bookingApi from '@/modules/bookings/booking.api';
+import * as eventApi from '@/modules/events/event.api';
+import { adminUser, aliceUser, makeBooking, makeEvent, tokens } from './utils/fixtures';
 
-describe('App', () => {
-  it('renders the app title', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { name: /event booking/i })).toBeInTheDocument();
+vi.mock('@/modules/auth/auth.api');
+vi.mock('@/modules/events/event.api');
+vi.mock('@/modules/bookings/booking.api');
+const auth = vi.mocked(authApi);
+const events = vi.mocked(eventApi);
+const bookings = vi.mocked(bookingApi);
+
+const renderAt = (route: string) =>
+  render(
+    <MemoryRouter initialEntries={[route]}>
+      <App />
+    </MemoryRouter>,
+  );
+const signInAs = (user: typeof aliceUser) => {
+  tokenStore.set(tokens);
+  auth.me.mockResolvedValue(user);
+};
+const nav = () => screen.getByRole('navigation');
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  events.listEvents.mockResolvedValue([makeEvent({ name: 'Rock Night' })]);
+  bookings.listMyBookings.mockResolvedValue([makeBooking()]);
+  auth.logout.mockResolvedValue(undefined);
+});
+
+describe('App routing and guards', () => {
+  it.each([['/'], ['/bookings'], ['/admin/events']])('sends anonymous visitors from %s to the login page', async (route) => {
+    renderAt(route);
+    expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+  });
+
+  it('lets anonymous visitors open the register page', async () => {
+    renderAt('/register');
+    expect(await screen.findByRole('heading', { name: /create your account/i })).toBeInTheDocument();
+  });
+
+  it('shows the events page to a signed-in user', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
+  });
+
+  it('redirects a signed-in user away from the login and register pages', async () => {
+    signInAs(aliceUser);
+    renderAt('/login');
+    expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
+  });
+
+  it('keeps regular users out of the admin page', async () => {
+    signInAs(aliceUser);
+    renderAt('/admin/events');
+    expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Manage events' })).not.toBeInTheDocument();
+  });
+
+  it('lets admins open the admin page', async () => {
+    signInAs(adminUser);
+    renderAt('/admin/events');
+    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
+  });
+
+  it('shows a not-found page with a way back', async () => {
+    signInAs(aliceUser);
+    renderAt('/no/such/page');
+    expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /go home/i })).toHaveAttribute('href', '/');
+  });
+
+  it('returns to the page the visitor originally asked for after signing in', async () => {
+    auth.login.mockResolvedValue({ user: aliceUser, ...tokens });
+    renderAt('/bookings');
+    await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com');
+    await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!');
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
   });
 });
 
+describe('Navbar', () => {
+  it('shows the user, the main links and no admin link for a regular user', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await screen.findByRole('heading', { name: 'Upcoming events' });
+    expect(within(nav()).getByText('Alice')).toBeInTheDocument();
+    expect(within(nav()).getByRole('link', { name: 'Events' })).toHaveAttribute('href', '/');
+    expect(within(nav()).getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '/bookings');
+    expect(within(nav()).queryByRole('link', { name: 'Manage events' })).not.toBeInTheDocument();
+  });
+
+  it('shows the admin link only to admins', async () => {
+    signInAs(adminUser);
+    renderAt('/');
+    await screen.findByRole('heading', { name: 'Upcoming events' });
+    expect(within(nav()).getByRole('link', { name: 'Manage events' })).toHaveAttribute('href', '/admin/events');
+  });
+
+  it('navigates between pages without a reload', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await userEvent.click(await within(await screen.findByRole('navigation')).findByRole('link', { name: 'My bookings' }));
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
+    expect(bookings.listMyBookings).toHaveBeenCalled();
+  });
+
+  it('marks the current page link', async () => {
+    signInAs(aliceUser);
+    renderAt('/bookings');
+    await screen.findByRole('heading', { name: 'My bookings' });
+    expect(within(nav()).getByRole('link', { name: 'My bookings' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('signs out: revokes the session, clears tokens and returns to the login page', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    await userEvent.click(await screen.findByRole('button', { name: /sign out/i }));
+    expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+    expect(auth.logout).toHaveBeenCalledWith('RT');
+    await waitFor(() => expect(tokenStore.get()).toBeNull());
+  });
+
+  it('has a menu button that toggles the links on small screens', async () => {
+    signInAs(aliceUser);
+    renderAt('/');
+    const toggle = await screen.findByRole('button', { name: /menu/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+});
