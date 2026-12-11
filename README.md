@@ -32,3 +32,14 @@ repository, model and validation; `src/common/` holds shared config, errors and 
 
 
 
+
+## Running the client
+
+```bash
+cd client
+npm install
+npm run dev      # http://localhost:5173 (proxies /api to the server on :4000)
+npm test         # component and unit tests (Vitest + React Testing Library)
+npm run build    # production build
+```
+
