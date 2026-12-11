@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../../src/app';
 import { RefreshTokenModel } from '../../../src/modules/auth/refresh-token.model';
 import { UserModel } from '../../../src/modules/users/user.model';
+import { CSRF, cookieHeader, tokensOf } from '../../helpers/cookies';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
@@ -10,6 +11,15 @@ const validUser = { name: 'Asha Rao', email: 'asha@example.com', password: 'Pass
 
 const register = (body: object = validUser) => request(app).post('/api/auth/register').send(body);
 const login = (body: object) => request(app).post('/api/auth/login').send(body);
+// Tokens travel in httpOnly cookies; this merges them back so tests can inspect them.
+const registered = async () => {
+  const res = await register();
+  return { body: { ...res.body, ...tokensOf(res) } };
+};
+const refresh = (refreshToken: string) =>
+  request(app).post('/api/auth/refresh').set('Cookie', cookieHeader({ refreshToken })).set(CSRF);
+const logout = (refreshToken: string) =>
+  request(app).post('/api/auth/logout').set('Cookie', cookieHeader({ refreshToken })).set(CSRF);
 
 beforeAll(connectTestDb);
 afterEach(clearTestDb);
@@ -23,8 +33,8 @@ describe('POST /api/auth/register', () => {
     expect(res.body.user.id).toBeDefined();
     expect(res.body.user.passwordHash).toBeUndefined();
     expect(res.body.user.password).toBeUndefined();
-    expect(typeof res.body.accessToken).toBe('string');
-    expect(typeof res.body.refreshToken).toBe('string');
+    expect(tokensOf(res).accessToken).toEqual(expect.any(String));
+    expect(tokensOf(res).refreshToken).toEqual(expect.any(String));
   });
 
   it('stores only a bcrypt hash of the password', async () => {
@@ -66,14 +76,14 @@ describe('POST /api/auth/login', () => {
     const res = await login({ email: 'asha@example.com', password: validUser.password });
     expect(res.status).toBe(200);
     expect(res.body.user.email).toBe('asha@example.com');
-    expect(res.body.accessToken).toBeDefined();
-    expect(res.body.refreshToken).toBeDefined();
+    expect(tokensOf(res).accessToken).toBeDefined();
+    expect(tokensOf(res).refreshToken).toBeDefined();
   });
 
   it('issues a 2 hour access token and a 7 day refresh token', async () => {
     const res = await login({ email: 'asha@example.com', password: validUser.password });
-    const access = jwt.decode(res.body.accessToken) as { iat: number; exp: number };
-    const refresh = jwt.decode(res.body.refreshToken) as { iat: number; exp: number };
+    const access = jwt.decode(tokensOf(res).accessToken) as { iat: number; exp: number };
+    const refresh = jwt.decode(tokensOf(res).refreshToken) as { iat: number; exp: number };
     expect(access.exp - access.iat).toBe(2 * 60 * 60);
     expect(refresh.exp - refresh.iat).toBe(7 * 24 * 60 * 60);
   });
@@ -104,21 +114,21 @@ describe('GET /api/auth/me (access-token protection)', () => {
   });
 
   it('returns the current user for a valid access token', async () => {
-    const { body } = await register();
+    const { body } = await registered();
     const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${body.accessToken}`);
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ email: 'asha@example.com', role: 'user' });
   });
 
   it('rejects an expired access token with 401', async () => {
-    const { body } = await register();
+    const { body } = await registered();
     const expired = jwt.sign({ sub: body.user.id, role: 'user', type: 'access' }, 'test-access-secret', { expiresIn: -10 });
     const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${expired}`);
     expect(res.status).toBe(401);
   });
 
   it('rejects a refresh token used as an access token', async () => {
-    const { body } = await register();
+    const { body } = await registered();
     const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${body.refreshToken}`);
     expect(res.status).toBe(401);
   });
@@ -126,38 +136,38 @@ describe('GET /api/auth/me (access-token protection)', () => {
 
 describe('POST /api/auth/refresh (rotation)', () => {
   it('returns a new token pair and invalidates the old refresh token', async () => {
-    const { body } = await register();
-    const res = await request(app).post('/api/auth/refresh').send({ refreshToken: body.refreshToken });
-    expect(res.status).toBe(200);
-    expect(res.body.accessToken).toBeDefined();
-    expect(res.body.refreshToken).toBeDefined();
-    expect(res.body.refreshToken).not.toBe(body.refreshToken);
+    const { body } = await registered();
+    const res = await refresh(body.refreshToken);
+    expect(res.status).toBe(204);
+    expect(tokensOf(res).accessToken).toBeDefined();
+    expect(tokensOf(res).refreshToken).toBeDefined();
+    expect(tokensOf(res).refreshToken).not.toBe(body.refreshToken);
 
-    const reuse = await request(app).post('/api/auth/refresh').send({ refreshToken: body.refreshToken });
+    const reuse = await refresh(body.refreshToken);
     expect(reuse.status).toBe(401);
   });
 
   it('revokes the whole token family when a rotated token is replayed', async () => {
-    const { body } = await register();
-    const rotated = await request(app).post('/api/auth/refresh').send({ refreshToken: body.refreshToken });
-    await request(app).post('/api/auth/refresh').send({ refreshToken: body.refreshToken }); // replay (theft signal)
-    const stillValid = await request(app).post('/api/auth/refresh').send({ refreshToken: rotated.body.refreshToken });
+    const { body } = await registered();
+    const rotated = await refresh(body.refreshToken);
+    await refresh(body.refreshToken); // replay (theft signal)
+    const stillValid = await refresh(tokensOf(rotated).refreshToken);
     expect(stillValid.status).toBe(401);
   });
 
   it('rejects an access token presented as a refresh token', async () => {
-    const { body } = await register();
-    const res = await request(app).post('/api/auth/refresh').send({ refreshToken: body.accessToken });
+    const { body } = await registered();
+    const res = await refresh(body.accessToken);
     expect(res.status).toBe(401);
   });
 
-  it('rejects a missing or garbage refresh token', async () => {
-    expect((await request(app).post('/api/auth/refresh').send({})).status).toBe(400);
-    expect((await request(app).post('/api/auth/refresh').send({ refreshToken: 'garbage' })).status).toBe(401);
+  it('rejects a missing or garbage refresh cookie', async () => {
+    expect((await request(app).post('/api/auth/refresh').set(CSRF)).status).toBe(401);
+    expect((await refresh('garbage')).status).toBe(401);
   });
 
   it('stores refresh tokens only as hashes', async () => {
-    const { body } = await register();
+    const { body } = await registered();
     const stored = await RefreshTokenModel.find().lean();
     expect(stored).toHaveLength(1);
     expect(JSON.stringify(stored)).not.toContain(body.refreshToken);
@@ -166,15 +176,15 @@ describe('POST /api/auth/refresh (rotation)', () => {
 
 describe('POST /api/auth/logout', () => {
   it('revokes the refresh token so it can no longer be used', async () => {
-    const { body } = await register();
-    const out = await request(app).post('/api/auth/logout').send({ refreshToken: body.refreshToken });
+    const { body } = await registered();
+    const out = await logout(body.refreshToken);
     expect(out.status).toBe(204);
-    const res = await request(app).post('/api/auth/refresh').send({ refreshToken: body.refreshToken });
+    const res = await refresh(body.refreshToken);
     expect(res.status).toBe(401);
   });
 
   it('is idempotent for an unknown token', async () => {
-    const res = await request(app).post('/api/auth/logout').send({ refreshToken: 'garbage' });
+    const res = await logout('garbage');
     expect(res.status).toBe(204);
   });
 });
