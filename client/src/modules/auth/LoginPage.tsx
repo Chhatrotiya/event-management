@@ -45,7 +45,7 @@ export function LoginPage() {
         <TextField label="Email" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <TextField label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? 'Signing inâ€¦' : 'Sign in'}
         </Button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">

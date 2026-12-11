@@ -9,7 +9,7 @@ describe('EventCard', () => {
     expect(screen.getByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
     expect(screen.getByText('City Arena')).toBeInTheDocument();
     expect(screen.getByText(/concert/i)).toBeInTheDocument();
-    expect(screen.getByText(/?\s?1,499\.50/)).toBeInTheDocument();
+    expect(screen.getByText(/₹\s?1,499\.50/)).toBeInTheDocument();
     expect(screen.getByText(/12 seats left/i)).toBeInTheDocument();
   });
 

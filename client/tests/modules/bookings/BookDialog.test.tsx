@@ -29,13 +29,13 @@ describe('BookDialog', () => {
     setup();
     expect(screen.getByRole('dialog', { name: /book tickets for rock night/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(1);
-    expect(screen.getByText(/total/i)).toHaveTextContent(/?\s?500\.00/);
+    expect(screen.getByText(/total/i)).toHaveTextContent(/₹\s?500\.00/);
   });
 
   it('updates the total as the ticket count changes', async () => {
     setup();
     await setTickets('3');
-    expect(screen.getByText(/total/i)).toHaveTextContent(/?\s?1,500\.00/);
+    expect(screen.getByText(/total/i)).toHaveTextContent(/₹\s?1,500\.00/);
   });
 
   it('books the chosen number of tickets and reports the booking', async () => {

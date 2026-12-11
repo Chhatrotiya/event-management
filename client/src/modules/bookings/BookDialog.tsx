@@ -1,0 +1,81 @@
+import { useState, type FormEvent } from 'react';
+import { Button } from '@/common/components/Button';
+import { Modal } from '@/common/components/Modal';
+import { TextField } from '@/common/components/TextField';
+import { errorMessage } from '@/common/utils/errors';
+import { formatPrice } from '@/common/utils/format';
+import type { Event } from '@/modules/events/event.types';
+import { bookTickets } from './booking.api';
+import type { Booking } from './booking.types';
+
+interface BookDialogProps {
+  event: Event;
+  onClose: () => void;
+  onBooked: (booking: Booking) => void;
+  /** Called when the server rejects the booking (e.g. seats changed), so the caller can refresh. */
+  onError?: (error: unknown) => void;
+}
+
+/** Returns an error message for an invalid ticket count, or undefined when it is fine. */
+function validateTickets(raw: string, seatsAvailable: number): string | undefined {
+  const count = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(count) || count < 1) return 'Enter a whole number of tickets (at least 1)';
+  if (count > seatsAvailable) return `Only ${seatsAvailable} seats are available`;
+  return undefined;
+}
+
+export function BookDialog({ event, onClose, onBooked, onError }: BookDialogProps) {
+  const [tickets, setTickets] = useState('1');
+  const [fieldError, setFieldError] = useState<string>();
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const count = Number(tickets);
+  const validCount = Number.isInteger(count) && count >= 1;
+  // Rounded to cents, the same way the server computes the total.
+  const total = Math.round(event.price * (validCount ? count : 1) * 100) / 100;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const problem = validateTickets(tickets, event.seatsAvailable);
+    setFieldError(problem);
+    setServerError('');
+    if (problem) return;
+
+    setSubmitting(true);
+    try {
+      onBooked(await bookTickets(event.id, count));
+    } catch (err) {
+      setServerError(errorMessage(err));
+      setSubmitting(false);
+      onError?.(err);
+    }
+  };
+
+  return (
+    <Modal title={`Book tickets for ${event.name}`} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {serverError && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {serverError}
+          </p>
+        )}
+        <TextField label="Number of tickets" type="number" min={1} max={event.seatsAvailable} step={1} autoFocus value={tickets} error={fieldError} onChange={(e) => setTickets(e.target.value)} />
+        <p className="text-sm text-slate-500">
+          {formatPrice(event.price)} per ticket · {event.seatsAvailable} seats left
+        </p>
+        <p className="flex items-center justify-between rounded-lg bg-indigo-50 px-4 py-3 font-semibold text-indigo-900">
+          Total <span className="text-lg">{formatPrice(total)}</span>
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? 'Booking…' : 'Confirm booking'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

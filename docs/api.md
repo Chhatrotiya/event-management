@@ -21,7 +21,7 @@ family (assumed theft). A token of the wrong type is rejected on either route.
 | POST   | `/auth/login`    | `{ email, password }`         | 200 `{ user, accessToken, refreshToken }` |
 | POST   | `/auth/refresh`  | `{ refreshToken }`            | 200 `{ accessToken, refreshToken }`       |
 | POST   | `/auth/logout`   | `{ refreshToken }`            | 204 (idempotent)                          |
-| GET    | `/auth/me`       | — (Bearer access token)       | 200 `{ user }`                            |
+| GET    | `/auth/me`       | â€” (Bearer access token)       | 200 `{ user }`                            |
 
 Notes: passwords are min 8 chars and stored as bcrypt hashes; emails are case-insensitive and
 unique (409 on duplicate); `role` in the register body is ignored (admins are created by
@@ -33,11 +33,11 @@ Event fields: `id, code, name, venue, category (concert|conference|sports|theatr
 
 | Method | Path                      | Role  | Body / query                                   | Success |
 |--------|---------------------------|-------|------------------------------------------------|---------|
-| GET    | `/events`                 | any   | —                                              | 200 `{ events }` upcoming only, soonest first, sold-out included |
+| GET    | `/events`                 | any   | â€”                                              | 200 `{ events }` upcoming only, soonest first, sold-out included |
 | GET    | `/events/search`          | any   | `name, venue` (partial, case-insensitive), `category`, `minPrice, maxPrice`, `from, to` | 200 `{ events }` (upcoming only) |
 | POST   | `/events`                 | admin | `{ code, name, venue, category, date, price, seatsAvailable }` | 201 `{ event }` |
 | PUT    | `/events/:id`             | admin | any of `code, name, venue, category, date, price` | 200 `{ event }` |
-| DELETE | `/events/:id`             | admin | —                                              | 204 |
+| DELETE | `/events/:id`             | admin | â€”                                              | 204 |
 | POST   | `/events/:id/add-seats`   | admin | `{ seats }` (whole number >= 1)                | 200 `{ event }` |
 
 Rules: event `code` is unique, case-insensitive (409 `Event code X already exists`); `date` must be in
@@ -49,15 +49,15 @@ increment); unknown or malformed ids return 404; non-admins get 403, missing tok
 | Method | Path                      | Body          | Success |
 |--------|---------------------------|---------------|---------|
 | POST   | `/events/:id/book`        | `{ tickets }` (whole number >= 1) | 201 `{ booking }` |
-| GET    | `/bookings/me`            | —             | 200 `{ bookings }` newest first |
-| POST   | `/bookings/:id/cancel`    | —             | 200 `{ booking }` |
+| GET    | `/bookings/me`            | â€”             | 200 `{ bookings }` newest first |
+| POST   | `/bookings/:id/cancel`    | â€”             | 200 `{ booking }` |
 
 Booking fields: `id, eventId, tickets, pricePerTicket, totalPrice, status (confirmed|cancelled),
 bookedAt, cancelledAt, canCancel, event { id, code, name, venue, category, date }`.
 
 Rules and errors:
-- `tickets` must be a whole number >= 1 ? 400 otherwise. More than the seats left ? 409
-  `Only N seats are available`; none left ? 409 `Event is sold out`; event already started ? 409.
+- `tickets` must be a whole number >= 1 â†’ 400 otherwise. More than the seats left â†’ 409
+  `Only N seats are available`; none left â†’ 409 `Event is sold out`; event already started â†’ 409.
   Seats and bookings are unchanged on any failure.
 - `totalPrice` = ticket price at booking time x tickets, rounded to cents; later price changes do not affect it.
 - Seats are reserved with one conditional atomic update, so concurrent requests cannot oversell.

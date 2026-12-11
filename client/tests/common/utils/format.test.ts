@@ -2,8 +2,8 @@ import { formatDateTime, formatPrice } from '@/common/utils/format';
 
 describe('formatPrice', () => {
   it('formats rupees with grouping and two decimals', () => {
-    expect(formatPrice(1499.5)).toMatch(/?\s?1,499\.50/);
-    expect(formatPrice(0)).toMatch(/?\s?0\.00/);
+    expect(formatPrice(1499.5)).toMatch(/₹\s?1,499\.50/);
+    expect(formatPrice(0)).toMatch(/₹\s?0\.00/);
   });
 });
 
