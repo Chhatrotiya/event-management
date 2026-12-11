@@ -22,10 +22,11 @@ cp .env.example .env        # then set JWT_ACCESS_SECRET and JWT_REFRESH_SECRET 
 npm install
 npm run migrate:up          # apply DB migrations
 npm run dev                 # API on http://localhost:4000
-npm test                    # run the test suite (uses an in-memory MongoDB, no setup needed)
+npm test                    # run the test suite (uses a throwaway DB on your local MongoDB)
 npm run test:coverage       # with coverage report
 ```
 
 Server layout: `src/modules/<feature>/` holds each feature's routes, controller, service,
 repository, model and validation; `src/common/` holds shared config, errors and middleware.
+
 
