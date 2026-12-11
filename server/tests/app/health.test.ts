@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { createApp } from '../src/app';
+import { createApp } from '../../src/app';
 
 describe('GET /api/health', () => {
   it('responds 200 with status ok', async () => {
@@ -14,3 +14,4 @@ describe('GET /api/health', () => {
     expect(res.body.error.message).toMatch(/not found/i);
   });
 });
+

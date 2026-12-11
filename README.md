@@ -26,7 +26,7 @@ npm test                    # run the test suite (uses a throwaway DB on your lo
 npm run test:coverage       # with coverage report
 ```
 
-Server layout: `src/modules/<feature>/` holds each feature's routes, controller, service,
+Tests mirror the source layout: `server/tests/modules/<feature>/`, `tests/common/`, `tests/migrations/` and\n`tests/helpers/` (shared DB and auth helpers); the client does the same under `client/tests/`.\n\nServer layout: `src/modules/<feature>/` holds each feature's routes, controller, service,
 repository, model and validation; `src/common/` holds shared config, errors and middleware.
 
 
@@ -42,4 +42,5 @@ npm run dev      # http://localhost:5173 (proxies /api to the server on :4000)
 npm test         # component and unit tests (Vitest + React Testing Library)
 npm run build    # production build
 ```
+
 

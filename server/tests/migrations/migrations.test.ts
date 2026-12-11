@@ -1,12 +1,12 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { createApp } from '../src/app';
-import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
+import { createApp } from '../../src/app';
+import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 
 // Migration files are plain CommonJS (the format migrate-mongo expects).
 /* eslint-disable @typescript-eslint/no-require-imports */
-const createIndexes = require('../migrations/20261211000001-create-indexes');
-const seedAdmin = require('../migrations/20261211000002-seed-admin');
+const createIndexes = require('../../migrations/20261211000001-create-indexes');
+const seedAdmin = require('../../migrations/20261211000002-seed-admin');
 
 const db = () => mongoose.connection.db!;
 const indexKeys = async (collection: string) =>
@@ -120,4 +120,5 @@ describe('20261211000002-seed-admin', () => {
     expect(res.body.user.role).toBe('admin');
   });
 });
+
 

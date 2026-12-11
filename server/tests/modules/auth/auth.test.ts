@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { createApp } from '../src/app';
-import { RefreshTokenModel } from '../src/modules/auth/refresh-token.model';
-import { UserModel } from '../src/modules/users/user.model';
-import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
+import { createApp } from '../../../src/app';
+import { RefreshTokenModel } from '../../../src/modules/auth/refresh-token.model';
+import { UserModel } from '../../../src/modules/users/user.model';
+import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
 const validUser = { name: 'Asha Rao', email: 'asha@example.com', password: 'Passw0rd!' };
@@ -178,3 +178,4 @@ describe('POST /api/auth/logout', () => {
     expect(res.status).toBe(204);
   });
 });
+

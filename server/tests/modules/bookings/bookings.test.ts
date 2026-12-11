@@ -1,9 +1,9 @@
 import request from 'supertest';
-import { createApp } from '../src/app';
-import { BookingModel } from '../src/modules/bookings/booking.model';
-import { EventModel } from '../src/modules/events/event.model';
-import { createUserWithToken } from './helpers/auth';
-import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
+import { createApp } from '../../../src/app';
+import { BookingModel } from '../../../src/modules/bookings/booking.model';
+import { EventModel } from '../../../src/modules/events/event.model';
+import { createUserWithToken } from '../../helpers/auth';
+import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
 const DAY = 24 * 60 * 60 * 1000;
@@ -230,3 +230,4 @@ describe('DELETE /api/events/:id with bookings', () => {
     expect(await EventModel.countDocuments()).toBe(1);
   });
 });
+

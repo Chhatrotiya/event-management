@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
+import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -11,4 +11,5 @@ it('connects to the throwaway test MongoDB and can write', async () => {
   await clearTestDb();
   expect(await col.countDocuments()).toBe(0);
 });
+
 

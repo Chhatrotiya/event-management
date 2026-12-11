@@ -1,8 +1,8 @@
 import request from 'supertest';
-import { createApp } from '../src/app';
-import { EventModel } from '../src/modules/events/event.model';
-import { createUserWithToken } from './helpers/auth';
-import { clearTestDb, connectTestDb, disconnectTestDb } from './helpers/db';
+import { createApp } from '../../../src/app';
+import { EventModel } from '../../../src/modules/events/event.model';
+import { createUserWithToken } from '../../helpers/auth';
+import { clearTestDb, connectTestDb, disconnectTestDb } from '../../helpers/db';
 
 const app = createApp();
 const DAY = 24 * 60 * 60 * 1000;
@@ -225,3 +225,4 @@ describe('POST /api/events/:id/add-seats', () => {
     expect((await request(app).post(`/api/events/${event.id}/add-seats`).set('Authorization', user).send({ seats: 5 })).status).toBe(403);
   });
 });
+
