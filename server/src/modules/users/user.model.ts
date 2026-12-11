@@ -9,8 +9,8 @@ const userSchema = new Schema(
     // Stored lowercase so uniqueness is case-insensitive.
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
-    // Database users are always plain users; the admin is defined in .env (see auth/admin-credentials).
-    role: { type: String, enum: ['user'], default: 'user', required: true },
+    // Self-registration only ever creates 'user'. The admin is created with `npm run db:seed-admin`.
+    role: { type: String, enum: USER_ROLES, default: 'user', required: true },
   },
   { timestamps: true },
 );

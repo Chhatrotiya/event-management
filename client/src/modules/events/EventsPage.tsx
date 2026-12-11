@@ -17,8 +17,7 @@ import { EventFilters } from './EventFilters';
 import { EventSearchBar } from './EventSearchBar';
 
 /** Home page: upcoming events with search/filters and the booking flow. */
-/** `canBook` is false for the admin account, which only manages events. */
-export function EventsPage({ canBook = true }: { canBook?: boolean }) {
+export function EventsPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<PanelFilters>({});
@@ -137,7 +136,7 @@ export function EventsPage({ canBook = true }: { canBook?: boolean }) {
           {!loading && !error && visible.length > 0 && (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {visible.map((event) => (
-                <EventCard key={event.id} event={event} onBook={canBook ? setBookingEvent : undefined} />
+                <EventCard key={event.id} event={event} onBook={setBookingEvent} />
               ))}
             </div>
           )}

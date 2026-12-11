@@ -4,9 +4,9 @@ Generated on 2026-12-11 from a clean run of both suites.
 
 | Suite  | Runner                         | Test files | Tests | Passed | Failed |
 |--------|--------------------------------|-----------:|------:|-------:|-------:|
-| Server | Jest 30 + Supertest + ts-jest  | 11         | 155   | 155    | 0      |
-| Client | Vitest 3 + React Testing Library | 17       | 136   | 136    | 0      |
-| **Total** |                             | **28**     | **291** | **291** | **0** |
+| Server | Jest 30 + Supertest + ts-jest  | 12         | 150   | 150    | 0      |
+| Client | Vitest 3 + React Testing Library | 21       | 171   | 171    | 0      |
+| **Total** |                             | **33**     | **321** | **321** | **0** |
 
 Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
@@ -14,14 +14,14 @@ Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
 | Suite  | Statements | Branches | Functions | Lines  |
 |--------|-----------:|---------:|----------:|-------:|
-| Server | 97.88%     | 80.14%   | 100%      | 99.37% |
-| Client | 98.56%     | 96.59%   | 95.61%    | 98.56% |
+| Server | 98.57%     | 84.41%   | 100%      | 99.43% |
+| Client | 97.36%     | 93.62%   | 91.54%    | 97.36% |
 
 Not measured: `server/src/server.ts` (process entry point, excluded in `jest.config.js`) and
 `client/src/main.tsx` (the browser bootstrap). The remaining server branch gaps are default values in
 the config and error-class constructors.
 
-## Server (155 tests)
+## Server (150 tests)
 
 The server tests are integration tests: they call the real Express app with Supertest and talk to a real
 MongoDB in a throwaway database (`event_management_test_<pid>`, dropped after the run). Nothing is
@@ -35,27 +35,32 @@ mocked except one deliberate failure injection.
 | `modules/bookings/bookings.test.ts`               | 27 | Ticket validation, price snapshot and cent rounding, seat accounting, sold-out and started-event rules, no overselling under 12 parallel requests, owner-only cancel, seats returned exactly once, `canCancel` flag |
 | `modules/bookings/booking-recovery.test.ts`       | 1  | Seats are given back if the booking record cannot be saved |
 | `modules/auth/auth-cookies.test.ts`               | 21 | Tokens only in httpOnly, SameSite=Strict cookies (Secure in production) with 2h/7d lifetimes and scoped paths, none in response bodies, cookie auth, CSRF header required on cookie writes (not for Bearer), refresh rotation and cookie clearing, logout, CORS credentials |
-| `modules/auth/admin-auth.test.ts`                 | 30 | `.env`-only admin: login without a DB record, case/whitespace, hash mode, same 401 as unknown email, changed or removed credentials kill old logins and tokens, refresh rotation/replay, reserved email, legacy DB admin rows refused, admin cannot book, credential-version and start-up validation |
-| `migrations/migrations.test.ts`                   | 8  | Index migration (idempotent, reversible, enforced by the DB) and legacy admin cleanup (removes admin users and their tokens, keeps normal users, safe to re-run) |
+| `modules/auth/admin-user.test.ts`                 | 10 | The admin is a normal DB user: logs in via the usual endpoint, same 401 as unknown email, `/me` and admin-only routes, role kept on refresh and re-read from the DB, deleted admin is locked out, cannot be self-registered, **books / lists / cancels its own bookings** |
+| `scripts/seed-admin.test.ts`                      | 16 | `npm run db:seed-admin`: creates the admin (hashed, lower-cased email), safe to re-run and never overwrites a password, refuses to promote a normal user, `--reset` replaces password/email and signs the admin out everywhere, input checks |
+| `migrations/migrations.test.ts`                   | 7  | Index migration (idempotent, reversible, enforced by the DB); the old admin-cleanup migration is now a no-op that never deletes admins |
 | `common/error-handler.test.ts`                    | 1  | Unexpected errors become a generic 500 and leak nothing |
 | `common/db.test.ts`                               | 1  | Test database connection helper works |
 | `app/health.test.ts`                              | 2  | Health endpoint and JSON 404 |
 
-## Client (136 tests)
+## Client (171 tests)
 
 | File                                              | Tests | What it proves |
 |---------------------------------------------------|------:|----------------|
-| `App.test.tsx`                                    | 20 | Whole-app routing: guards for visitors/users/admins, 404, return-to-page after login, navbar by role, sign out, mobile menu, env admin has no bookings UI (no My bookings link, no Book button, /bookings redirects) |
+| `App.test.tsx`                                    | 25 | Whole-app routing: guards for visitors/users/admins, 404, return-to-page after login, navbar by role, sign out, slide-in mobile menu, admin sees Events + My bookings + Manage events and can book |
 | `common/api/http.test.ts`                         | 11 | Cookie credentials + CSRF header (no bearer token), ApiError mapping, one shared session refresh for parallel 401s, retry once, session-lost callback, nothing written to browser storage |
 | `common/components/ConfirmDialog.test.tsx`        | 6  | Confirm flow, inline errors, double-submit guard |
+| `common/components/Select.test.tsx`               | 6  | Custom dropdown: options, mouse and keyboard selection, ARIA state, Escape and outside click |
+| `common/components/DatePicker.test.tsx`           | 10 | Custom date / date-time picker: month and year navigation, time stepping, keyboard use, Today and Clear, validation message |
+| `common/utils/date.test.ts`                       | 6  | Date value parsing, formatting and month-grid helpers |
 | `common/utils/format.test.ts`                     | 2  | Price and date formatting |
 | `modules/auth/AuthContext.test.tsx`               | 8  | Session restore from /me, login/register/logout, lost session, nothing stored in the browser |
 | `modules/auth/ProtectedRoute.test.tsx`            | 5  | Anonymous, loading, user and admin-only behaviour |
-| `modules/auth/auth-pages.test.tsx`                | 11 | Login and register forms: validation, server errors, loading state |
+| `modules/auth/auth-pages.test.tsx`                | 13 | Login and register forms: validation, server errors, loading state, show/hide password |
 | `modules/auth/auth.api.test.ts`                   | 4  | Auth API calls: credential endpoints skip refresh, logout sends no token |
 | `modules/events/event.availability.test.ts`       | 5  | Sold out / started / available rules (same as the server) |
+| `modules/events/event.search.test.ts`             | 4  | Live search matching (name, city, code) and filter counting |
 | `modules/events/EventCard.test.tsx`               | 5  | Book button disabled when sold out or started |
-| `modules/events/EventsPage.test.tsx`              | 9  | Loading/empty/error states, search and clear, price-range check, booking flow and refresh |
+| `modules/events/EventsPage.test.tsx`              | 11 | Loading/empty/error states, live search by name or city, Filters side panel (category, price, dates) with removable chips, reset, price-range check, booking flow and refresh |
 | `modules/events/event.api.test.ts`                | 8  | Query building, inclusive date range, admin calls |
 | `modules/events/AdminEventsPage.test.tsx`         | 20 | Table, add/edit with validation, add seats, confirm-to-delete, server errors |
 | `modules/events/AddSeatsDialog.test.tsx`          | 1  | Server error handling |

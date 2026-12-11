@@ -5,7 +5,7 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 
 - **Backend:** Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT access + refresh tokens
 - **Frontend:** React 19, TypeScript, Tailwind CSS 4, React Router, Vite
-- **Tests:** 291 automated tests (155 server, 136 client), written test-first - see [docs/test-report.md](docs/test-report.md)
+- **Tests:** 321 automated tests (150 server, 171 client), written test-first - see [docs/test-report.md](docs/test-report.md)
 - **Monorepo:** `server/`, `client/`, `docs/`, `prompts/`
 
 | Folder     | Purpose                                                        |
@@ -78,38 +78,40 @@ Edit `server/.env`:
 
 - `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` - two **different** long random strings, e.g.
   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
-- `ADMIN_EMAIL` and `ADMIN_PASSWORD` (min 8 characters) - the admin account. It lives only in `.env`; see [Admin account](#admin-account)
+- `ADMIN_EMAIL` (and optionally `ADMIN_NAME`, `ADMIN_PASSWORD`) - used **only once**, by `npm run db:seed-admin`, to create the admin; see [Admin account](#admin-account)
 - `MONGODB_URI` if your MongoDB is not on the default address
 
 ```bash
 npm install
 npm run db:migrate       # one-time database setup: creates all indexes
+npm run db:seed-admin    # one-time: creates the admin user (asks for a password if .env has none)
 npm run dev              # API on http://localhost:4000  (GET /api/health)
 ```
 
-`npm run db:migrate` is the only database setup step. It is safe to run again at any time: migrations
-that were already applied are skipped. It also deletes any admin user left in the database by older
-versions, so only the credentials in `.env` can sign in as admin.
+`npm run db:migrate` creates the indexes; it is safe to run again at any time because migrations that were
+already applied are skipped. `npm run db:seed-admin` creates the administrator and is safe to run again too.
 
 `.env` is git-ignored; only `.env.example` is committed. Regular users register through the app;
 the public register endpoint can only ever create regular users, never admins.
 
 ### Admin account
 
-The admin is defined **only in `server/.env`** - there is no admin record in the database and no seeding.
-Every admin login is checked against `.env`:
+The admin is an **ordinary user in the database** with `role: admin`. It signs in through the same login as
+everyone else, can book tickets and see its own bookings like any user, and can additionally manage events.
+Nothing about the admin is read from `.env` at login.
 
-- To change the admin email or password, edit `.env` and **restart the server**. The old credentials stop
-  working immediately, and every admin session issued before the change is rejected (admin tokens carry a
-  fingerprint of the credentials, an HMAC keyed with the JWT secret, so the password can never be read from
-  a token). Remove the admin variables to disable admin access entirely.
-- Use `ADMIN_PASSWORD_HASH` instead of `ADMIN_PASSWORD` to keep the plain password out of the file:
-  `npm run hash-password` prompts (hidden input) and prints the line to paste. Set only one of the two.
-- The server refuses to start with a half-configured, malformed or weak (< 8 characters) admin.
-- The admin email is reserved: nobody can register it, and a database user can never be an admin.
-- Comparisons are constant-time and a wrong admin password gives the same 401 as an unknown email.
-- The admin is a management account (events and seats). It has no user record, so booking endpoints are
-  for regular users only and return 403 for the admin.
+- **Create it once:** put `ADMIN_EMAIL` (and optionally `ADMIN_NAME`) in `server/.env` and run `npm run db:seed-admin`.
+  If `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` is not set it asks for the password with hidden input, so the
+  password never has to be written in a file. Afterwards you can delete the `ADMIN_*` lines from `.env`.
+- **Safe to re-run:** if an admin already exists it changes nothing and never overwrites the password.
+- **Forgot the password or the admin email?** Run `npm run db:seed-admin -- --reset`. It sets the new email
+  and password from `.env` (or the prompt) and signs the admin out everywhere by deleting its refresh tokens
+  (an access token already issued can live for up to 2 hours). It needs access to the server and database,
+  so only whoever runs the server can do it.
+- **Change the password while you remember it:** the same `--reset` command works; there is no admin-only
+  password screen in the app yet.
+- Passwords are bcrypt hashes; a wrong password and an unknown email give the same 401. Self-registration
+  can only ever create regular users, and the admin's email cannot be registered again.
 
 ### 2. Client
 
@@ -131,8 +133,9 @@ your `.env` to see **Manage events**.
 | `server` | `npm test`              | Run the server tests (needs MongoDB running)  |
 | `server` | `npm run test:coverage` | Tests with a coverage report                  |
 | `server` | `npm run build` / `start` | Compile to `dist/` and run it               |
-| `server` | `npm run db:migrate`    | Apply pending migrations (indexes, admin cleanup) |
-| `server` | `npm run hash-password` | Print an `ADMIN_PASSWORD_HASH` line for `.env` |
+| `server` | `npm run db:migrate`    | Apply pending migrations (indexes)            |
+| `server` | `npm run db:seed-admin` | Create the admin user (`-- --reset` after a forgotten password) |
+| `server` | `npm run hash-password` | Print an `ADMIN_PASSWORD_HASH` line for the seed command |
 | `server` | `npm run db:status`     | Show which migrations are applied             |
 | `server` | `npm run db:rollback`   | Roll back the last migration                  |
 | `server` | `npm run db:create <name>` | Create a new empty migration file          |
@@ -145,13 +148,11 @@ afterwards, so your development data is never touched.
 
 ### Troubleshooting
 
-- **Admin login returns 401 "Invalid email or password".** The admin is read from `server/.env` when the
-  server starts: check `ADMIN_EMAIL` and `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`) there and **restart
-  the server** after any change. Wrong passwords and unknown emails deliberately give the same 401.
-- **Changed the admin password in `.env` and the old one still works.** Restart the server (it reads `.env`
-  at start-up). If it still works, run `npm run db:migrate` once to delete the admin row that older
-  versions stored in the database.
-- **Server stops with an `ADMIN_...` error.** The admin settings are incomplete or invalid; the message says which.
+- **Admin login returns 401 "Invalid email or password".** The admin must exist in the database: run
+  `npm run db:seed-admin`. If you forgot the password or email, run `npm run db:seed-admin -- --reset`.
+- **`db:seed-admin` says an admin already exists.** That is expected on a second run. Use `-- --reset` to
+  replace its credentials.
+- **`db:seed-admin` says the email is already registered as a normal user.** Pick another `ADMIN_EMAIL`.
 - **`JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set`.** Copy `.env.example` to `.env` and fill in both secrets.
 
 ## Project structure
@@ -241,14 +242,14 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
   treat two uses of the same refresh token as theft.
 - **Choices the brief left open:** search and listing only return upcoming events; `PUT` cannot change
   seats (use add-seats, an atomic increment); admins cannot create events in the past; an event with
-  bookings cannot be deleted (409) so no booking is orphaned; the admin comes from `.env` only,
-  never from the database or the public API.
+  bookings cannot be deleted (409) so no booking is orphaned; the admin is a normal user created with `npm run db:seed-admin`
+  (never through the public API), and it can book tickets like anyone else.
 - **Dependency pins for Node 20.12:** Mongoose 8, Vite 6, TypeScript 5, Vitest 3 and jsdom 26. Newer
   majors need Node 20.19+ (or, for TypeScript 7, a different test transformer).
 
 ## Testing
 
-- **291 tests, all passing:** 155 server (Jest, Supertest, real MongoDB) and 136 client (Vitest, React
+- **321 tests, all passing:** 150 server (Jest, Supertest, real MongoDB) and 171 client (Vitest, React
   Testing Library). Coverage: server 97.9% statements / 99.4% lines; client 98.6% statements.
 - Full per-file results and how to reproduce them: **[docs/test-report.md](docs/test-report.md)**.
 - **TDD history:** for each feature the failing tests are committed first (`test(...)`, red) and the

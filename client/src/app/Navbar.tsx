@@ -121,10 +121,11 @@ export function Navbar() {
     menuButton.current?.focus();
   };
 
-  // The admin account is defined in the server .env and has no bookings.
+  // Everyone can browse and book; admins also get the event management page.
   const links: { to: string; label: string; icon: IconName; end?: boolean }[] = [
     { to: '/', label: 'Events', icon: 'calendar', end: true },
-    user?.role === 'admin' ? { to: '/admin/events', label: 'Manage events', icon: 'grid' } : { to: '/bookings', label: 'My bookings', icon: 'ticket' },
+    { to: '/bookings', label: 'My bookings', icon: 'ticket' },
+    ...(user?.role === 'admin' ? [{ to: '/admin/events', label: 'Manage events', icon: 'grid' as IconName }] : []),
   ];
 
   return (

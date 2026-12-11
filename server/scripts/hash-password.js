@@ -1,5 +1,5 @@
 /**
- * Prints a bcrypt hash for ADMIN_PASSWORD_HASH so the plain admin password never has to sit in .env.
+ * Prints a bcrypt hash for ADMIN_PASSWORD_HASH (used once by `npm run db:seed-admin`) so the plain admin password never has to sit in .env.
  * Usage:  npm run hash-password            (prompts; input is hidden)
  *         npm run hash-password -- <pw>    (visible in shell history, avoid on shared machines)
  */

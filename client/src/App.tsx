@@ -1,7 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/app/AppLayout';
 import { NotFoundPage } from '@/app/NotFoundPage';
-import { AuthProvider, useAuth } from '@/modules/auth/AuthContext';
+import { AuthProvider } from '@/modules/auth/AuthContext';
 import { LoginPage } from '@/modules/auth/LoginPage';
 import { ProtectedRoute } from '@/modules/auth/ProtectedRoute';
 import { PublicOnlyRoute } from '@/modules/auth/PublicOnlyRoute';
@@ -9,10 +9,6 @@ import { RegisterPage } from '@/modules/auth/RegisterPage';
 import { MyBookingsPage } from '@/modules/bookings/MyBookingsPage';
 import { AdminEventsPage } from '@/modules/events/AdminEventsPage';
 import { EventsPage } from '@/modules/events/EventsPage';
-
-/** Events and bookings are for regular users; the .env admin has no bookings and manages events instead. */
-const HomePage = () => <EventsPage canBook={useAuth().user?.role !== 'admin'} />;
-const BookingsRoute = () => (useAuth().user?.role === 'admin' ? <Navigate to="/admin/events" replace /> : <MyBookingsPage />);
 
 /** Route table. The router itself (BrowserRouter / MemoryRouter) is supplied by the caller. */
 export default function App() {
@@ -31,8 +27,8 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route index element={<HomePage />} />
-          <Route path="bookings" element={<BookingsRoute />} />
+          <Route index element={<EventsPage />} />
+          <Route path="bookings" element={<MyBookingsPage />} />
           <Route
             path="admin/events"
             element={

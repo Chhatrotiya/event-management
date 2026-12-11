@@ -29,10 +29,10 @@ family (assumed theft). A token of the wrong type is rejected on either route.
 | GET    | `/auth/me`       | — (access cookie)             | 200 `{ user }`                            |
 
 Notes: passwords are min 8 chars and stored as bcrypt hashes; emails are case-insensitive and
-unique (409 on duplicate); `role` in the register body is ignored. The admin is not in the database: it
-logs in with the `ADMIN_EMAIL`/`ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`) from `server/.env`, its email cannot be
-registered (409), and changing those values (plus a restart) invalidates its old credentials and tokens.
-The admin's `user.id` is `env-admin`; booking endpoints return 403 for it. Wrong password and unknown email return the same 401 message.
+unique (409 on duplicate); `role` in the register body is ignored. The admin is a normal user with
+`role: admin`, created with `npm run db:seed-admin`; it logs in through `/auth/login` like everyone else, can use
+the booking endpoints, and additionally the admin-only event endpoints. Its email cannot be registered (409).
+Wrong password and unknown email return the same 401 message.
 
 ## Events (all require an access token: cookie or Bearer)
 
@@ -68,7 +68,7 @@ Rules and errors:
   Seats and bookings are unchanged on any failure.
 - `totalPrice` = ticket price at booking time x tickets, rounded to cents; later price changes do not affect it.
 - Seats are reserved with one conditional atomic update, so concurrent requests cannot oversell.
-- Cancel: only the booking's owner (403 otherwise; the env admin cannot use booking endpoints at all), only before the event starts
+- Cancel: only the booking's owner (403 otherwise; admins can only cancel their own bookings too), only before the event starts
   (409), not twice (409). Cancelling returns the tickets to the event exactly once, even if
   several cancel requests race.
 - `canCancel` is true only for confirmed bookings whose event has not started.
