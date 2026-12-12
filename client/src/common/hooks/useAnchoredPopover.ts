@@ -39,7 +39,7 @@ export function useAnchoredPopover({ open, triggerRef, popoverRef, onDismiss, es
     const rect = trigger.getBoundingClientRect();
     const below = window.innerHeight - rect.bottom - GAP - MARGIN;
     const above = rect.top - GAP - MARGIN;
-    const flip = below < Math.min(estimatedHeight, 260) && above > below;
+    const flip = below < Math.min(estimatedHeight, 460) && above > below;
     const width = Math.max(rect.width, minWidth);
     setPosition({
       left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),

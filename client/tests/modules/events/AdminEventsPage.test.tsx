@@ -20,6 +20,11 @@ const renderPage = () =>
       <AdminEventsPage />
     </MemoryRouter>,
   );
+/** Opens the three-dot actions menu of an event row and returns one of its items. */
+const menuItem = async (eventName: string, item: string) => {
+  await userEvent.click(screen.getByRole('button', { name: `Actions for ${eventName}` }));
+  return screen.getByRole('menuitem', { name: item });
+};
 const dialog = () => screen.getByRole('dialog');
 const setDate = (value: string) => pickDate(within(dialog()).getByRole('button', { name: /date and time/i }), value);
 const type = async (label: RegExp, value: string) => {
@@ -44,10 +49,21 @@ beforeEach(() => {
 });
 
 describe('AdminEventsPage - listing', () => {
-  it('links every event to its details page', async () => {
+  it('keeps every action in a three-dot menu, with one button per row', async () => {
     renderPage();
-    expect(await screen.findByRole('link', { name: /details for rock night/i })).toHaveAttribute('href', '/admin/events/e1');
-    expect(screen.getByRole('link', { name: /details for tech summit/i })).toHaveAttribute('href', '/admin/events/e2');
+    const row = (await screen.findByText('Rock Night')).closest('tr') as HTMLElement;
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect(within(row).queryByRole('button', { name: /edit|delete|add seats/i })).not.toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Actions for Rock Night' }));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['View details', 'Edit event', 'Add seats', 'Delete event']);
+  });
+
+  it('links every event to its details page from the menu', async () => {
+    renderPage();
+    await screen.findByText('Rock Night');
+    expect(await menuItem('Rock Night', 'View details')).toHaveAttribute('href', '/admin/events/e1');
+    await userEvent.keyboard('{Escape}');
+    expect(await menuItem('Tech Summit', 'View details')).toHaveAttribute('href', '/admin/events/e2');
   });
 
   it('shows a table of events with code, venue, price and seats', async () => {
@@ -144,7 +160,7 @@ describe('AdminEventsPage - edit event', () => {
     renderPage();
     await screen.findByText('Rock Night');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Edit event')));
     expect(screen.getByRole('dialog', { name: /edit event/i })).toBeInTheDocument();
     expect(within(dialog()).getByLabelText(/event code/i)).toHaveValue('RK-2027');
     expect(within(dialog()).getByLabelText(/^name/i)).toHaveValue('Rock Night');
@@ -163,7 +179,7 @@ describe('AdminEventsPage - edit event', () => {
     api.updateEvent.mockRejectedValue(new ApiError(409, 'Event code TS-1 already exists'));
     renderPage();
     await screen.findByText('Rock Night');
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Edit event')));
     await type(/event code/i, 'TS-1');
     await userEvent.click(within(dialog()).getByRole('button', { name: /save changes/i }));
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Event code TS-1 already exists');
@@ -176,7 +192,7 @@ describe('AdminEventsPage - add seats', () => {
     renderPage();
     await screen.findByText('Rock Night');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add seats to Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Add seats')));
     await type(/seats to add/i, '50');
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Add seats' }));
 
@@ -189,7 +205,7 @@ describe('AdminEventsPage - add seats', () => {
   it.each([['0'], ['-3'], ['2.5'], ['']])('rejects "%s" seats without calling the API', async (value) => {
     renderPage();
     await screen.findByText('Rock Night');
-    await userEvent.click(screen.getByRole('button', { name: 'Add seats to Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Add seats')));
     await type(/seats to add/i, value);
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Add seats' }));
     expect(await within(dialog()).findByText(/whole number.*at least 1/i)).toBeInTheDocument();
@@ -203,7 +219,7 @@ describe('AdminEventsPage - delete event', () => {
     renderPage();
     await screen.findByText('Rock Night');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Delete event')));
     expect(dialog()).toHaveTextContent(/rock night/i);
     await userEvent.click(within(dialog()).getByRole('button', { name: /yes, delete/i }));
 
@@ -216,7 +232,7 @@ describe('AdminEventsPage - delete event', () => {
   it('keeps the event when the user backs out', async () => {
     renderPage();
     await screen.findByText('Rock Night');
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Delete event')));
     await userEvent.click(within(dialog()).getByRole('button', { name: /keep event/i }));
     expect(api.deleteEvent).not.toHaveBeenCalled();
     expect(screen.getByText('Rock Night')).toBeInTheDocument();
@@ -226,7 +242,7 @@ describe('AdminEventsPage - delete event', () => {
     api.deleteEvent.mockRejectedValue(new ApiError(409, 'Event has bookings and cannot be deleted'));
     renderPage();
     await screen.findByText('Rock Night');
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
+    await userEvent.click((await menuItem('Rock Night', 'Delete event')));
     await userEvent.click(within(dialog()).getByRole('button', { name: /yes, delete/i }));
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Event has bookings and cannot be deleted');
     expect(screen.getByText('Rock Night')).toBeInTheDocument();

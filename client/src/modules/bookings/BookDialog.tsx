@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Button } from '@/common/components/Button';
 import { Modal } from '@/common/components/Modal';
 import { TextField } from '@/common/components/TextField';
@@ -35,6 +35,18 @@ export function BookDialog({ event, onClose, onBooked, onError }: BookDialogProp
   // Rounded to cents, the same way the server computes the total.
   const total = Math.round(event.price * (validCount ? count : 1) * 100) / 100;
 
+  /** Keeps only digits and never lets the count pass the seats left (typing more stops at the limit). */
+  const changeTickets = (e: ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '');
+    const overLimit = digits !== '' && (digits.length > String(event.seatsAvailable).length || Number(digits) > event.seatsAvailable);
+    setTickets(overLimit ? String(event.seatsAvailable) : digits);
+    setFieldError(overLimit ? `Only ${event.seatsAvailable} seats are available` : undefined);
+  };
+  // Number inputs also accept e, +, - and . ; none of them make sense for a ticket count.
+  const blockNonDigits = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (['e', 'E', '+', '-', '.', ','].includes(e.key)) e.preventDefault();
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const problem = validateTickets(tickets, event.seatsAvailable);
@@ -60,7 +72,7 @@ export function BookDialog({ event, onClose, onBooked, onError }: BookDialogProp
             {serverError}
           </p>
         )}
-        <TextField label="Number of tickets" type="number" min={1} max={event.seatsAvailable} step={1} autoFocus value={tickets} error={fieldError} onChange={(e) => setTickets(e.target.value)} />
+        <TextField label="Number of tickets" type="number" min={1} max={event.seatsAvailable} step={1} autoFocus value={tickets} error={fieldError} onChange={changeTickets} onKeyDown={blockNonDigits} />
         <p className="text-sm text-ink-500">
           {formatPrice(event.price)} per ticket · {event.seatsAvailable} seats left
         </p>

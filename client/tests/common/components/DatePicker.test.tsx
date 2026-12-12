@@ -22,6 +22,19 @@ function Harness({ initial = '', withTime = false, onValue = () => undefined }: 
 const trigger = () => screen.getByRole('button', { name: /^start/i });
 
 describe('DatePicker', () => {
+  it('stays inside the screen: the popover is height-limited and scrolls, and is compact', async () => {
+    render(<Harness withTime initial="2029-11-20T18:00" />);
+    await userEvent.click(trigger());
+    const popover = screen.getByRole('group', { name: /choose start/i });
+    expect(popover.style.maxHeight).toMatch(/^\d+px$/);
+    expect(popover).toHaveClass('overflow-y-auto');
+    // the height limit is generous enough that the full calendar + time row fits without a scrollbar
+    expect(parseInt(popover.style.maxHeight, 10)).toBeGreaterThanOrEqual(460);
+    expect(popover).toHaveClass('w-64');
+    // calendar days are small tap targets, not the old 36px circles
+    expect(screen.getByRole('button', { name: /, 14 November/ })).toHaveClass('h-8');
+  });
+
   it('shows a placeholder, then the chosen date in a friendly format', async () => {
     const onValue = vi.fn();
     render(<Harness onValue={onValue} />);

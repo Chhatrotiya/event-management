@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { ActionMenu } from '@/common/components/ActionMenu';
 import { Button } from '@/common/components/Button';
 import { ConfirmDialog } from '@/common/components/ConfirmDialog';
 import { Icon } from '@/common/components/Icon';
@@ -131,29 +131,16 @@ export function AdminEventsPage() {
                     <td className="whitespace-nowrap px-5 py-4">
                       {event.seatsAvailable === 0 ? <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 ring-1 ring-inset ring-rose-200">Sold out</span> : <span className="font-semibold text-ink-800">{event.seatsAvailable}</span>}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right">
-                      <div className="inline-flex gap-2">
-                        <Link
-                          to={`/admin/events/${event.id}`}
-                          aria-label={`Details for ${event.name}`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        >
-                          <Icon name="eye" className="h-3.5 w-3.5" />
-                          Details
-                        </Link>
-                        <Button variant="secondary" size="sm" aria-label={`Edit ${event.name}`} onClick={() => setDialog({ kind: 'edit', event })}>
-                          <Icon name="edit" className="h-3.5 w-3.5" />
-                          Edit
-                        </Button>
-                        <Button variant="secondary" size="sm" aria-label={`Add seats to ${event.name}`} onClick={() => setDialog({ kind: 'seats', event })}>
-                          <Icon name="users" className="h-3.5 w-3.5" />
-                          Add seats
-                        </Button>
-                        <Button variant="danger" size="sm" aria-label={`Delete ${event.name}`} onClick={() => setDialog({ kind: 'delete', event })}>
-                          <Icon name="trash" className="h-3.5 w-3.5" />
-                          Delete
-                        </Button>
-                      </div>
+                    <td className="px-5 py-3 text-right">
+                      <ActionMenu
+                        label={`Actions for ${event.name}`}
+                        items={[
+                          { label: 'View details', icon: 'eye', to: `/admin/events/${event.id}` },
+                          { label: 'Edit event', icon: 'edit', onSelect: () => setDialog({ kind: 'edit', event }) },
+                          { label: 'Add seats', icon: 'users', onSelect: () => setDialog({ kind: 'seats', event }) },
+                          { label: 'Delete event', icon: 'trash', danger: true, onSelect: () => setDialog({ kind: 'delete', event }) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

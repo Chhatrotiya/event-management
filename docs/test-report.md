@@ -5,8 +5,8 @@ Generated on 2026-12-11 from a clean run of both suites.
 | Suite  | Runner                         | Test files | Tests | Passed | Failed |
 |--------|--------------------------------|-----------:|------:|-------:|-------:|
 | Server | Jest 30 + Supertest + ts-jest  | 13         | 156   | 156    | 0      |
-| Client | Vitest 3 + React Testing Library | 22       | 181   | 181    | 0      |
-| **Total** |                             | **35**     | **337** | **337** | **0** |
+| Client | Vitest 3 + React Testing Library | 23       | 192   | 192    | 0      |
+| **Total** |                             | **36**     | **348** | **348** | **0** |
 
 Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
@@ -43,15 +43,16 @@ mocked except one deliberate failure injection.
 | `common/db.test.ts`                               | 1  | Test database connection helper works |
 | `app/health.test.ts`                              | 2  | Health endpoint and JSON 404 |
 
-## Client (181 tests)
+## Client (192 tests)
 
 | File                                              | Tests | What it proves |
 |---------------------------------------------------|------:|----------------|
 | `App.test.tsx`                                    | 25 | Whole-app routing: guards for visitors/users/admins, 404, return-to-page after login, navbar by role, sign out, slide-in mobile menu, admin sees Events + My bookings + Manage events and can book |
 | `common/api/http.test.ts`                         | 11 | Cookie credentials + CSRF header (no bearer token), ApiError mapping, one shared session refresh for parallel 401s, retry once, session-lost callback, nothing written to browser storage |
 | `common/components/ConfirmDialog.test.tsx`        | 6  | Confirm flow, inline errors, double-submit guard |
+| `common/components/ActionMenu.test.tsx`           | 7  | Three-dot actions menu: opens/closes (button, Escape, outside click), runs and link items, focus handling, full keyboard use |
 | `common/components/Select.test.tsx`               | 6  | Custom dropdown: options, mouse and keyboard selection, ARIA state, Escape and outside click |
-| `common/components/DatePicker.test.tsx`           | 10 | Custom date / date-time picker: month and year navigation, time stepping, keyboard use, Today and Clear, validation message |
+| `common/components/DatePicker.test.tsx`           | 11 | Custom date / date-time picker (compact, height-limited so it never leaves the screen): month and year navigation, time stepping, keyboard use, Today and Clear, validation message |
 | `common/utils/date.test.ts`                       | 6  | Date value parsing, formatting and month-grid helpers |
 | `common/utils/format.test.ts`                     | 2  | Price and date formatting |
 | `modules/auth/AuthContext.test.tsx`               | 8  | Session restore from /me, login/register/logout, lost session, nothing stored in the browser |
@@ -63,10 +64,10 @@ mocked except one deliberate failure injection.
 | `modules/events/EventCard.test.tsx`               | 5  | Book button disabled when sold out or started |
 | `modules/events/EventsPage.test.tsx`              | 11 | Loading/empty/error states, live search by name or city, Filters side panel (category, price, dates) with removable chips, reset, price-range check, booking flow and refresh |
 | `modules/events/event.api.test.ts`                | 8  | Query building, inclusive date range, admin calls |
-| `modules/events/AdminEventsPage.test.tsx`         | 21 | Details link per event, table, add/edit with validation, add seats, confirm-to-delete, server errors |
+| `modules/events/AdminEventsPage.test.tsx`         | 22 | Three-dot menu with every action, table, add/edit with validation, add seats, confirm-to-delete, server errors |
 | `modules/events/EventDetailsPage.test.tsx`      | 8  | Event header and sales summary, bookings with user name/email, status tabs, search, empty/error states, back link |
 | `modules/events/AddSeatsDialog.test.tsx`          | 1  | Server error handling |
-| `modules/bookings/BookDialog.test.tsx`            | 10 | Ticket validation, live total, errors, accessibility, double-submit guard |
+| `modules/bookings/BookDialog.test.tsx`            | 12 | Ticket validation, count capped at the seats left (also for huge numbers), digits only, live total, errors, accessibility, double-submit guard |
 | `modules/bookings/MyBookingsPage.test.tsx`        | 8  | Details, cancel visibility, confirm-then-cancel, errors, empty state |
 | `modules/bookings/booking.api.test.ts`            | 4  | Booking API calls, including the admin event bookings list |
 
