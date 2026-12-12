@@ -23,37 +23,52 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 - **My Bookings:** see every booking, cancel the ones that can still be cancelled
 - **Admin:** add, edit and delete events and add seats from a compact three-dot actions menu on each row (role-protected on the server and in the UI)
 - **Event details (admin):** a **Details** button on every event opens a page with sales figures (tickets sold, revenue, bookings, seats left) and every booking with the user who made it (name, email, tickets, total, status, date), filterable by status and searchable by name or email
-- **Responsive UI** with loading, empty and error states, accessible dialogs and inline validation
+- **Responsive UI** (lighter redesigned theme) with custom dropdowns, a compact date and time picker, a three-dot row actions menu, loading, empty and error states, accessible dialogs and inline validation
 
 ## Screenshots
 
-Taken from the running app against a seeded demo database.
+Taken from the running app (the redesigned UI) against a seeded demo database.
 
 | | |
 |---|---|
 | **Login** ![Login](docs/screenshots/01-login.png) | **Register** ![Register](docs/screenshots/02-register.png) |
 
-**Events dashboard** - cards with seats left, low-seat highlight, a disabled "Sold out" button, and search filters:
+**Events dashboard** - cards with seats left, a low-seat highlight, a disabled "Sold out" button and live search:
 
 ![Events dashboard](docs/screenshots/03-events-dashboard.png)
 
-**Search and filter** (category = concert):
+**Search and filter** - the Filters side panel (category, price range, date range) and the result with a removable filter chip:
 
-![Search](docs/screenshots/04-search-filter.png)
+| | |
+|---|---|
+| ![Filters panel](docs/screenshots/04a-filters-panel.png) | ![Search result](docs/screenshots/04-search-filter.png) |
 
-**Booking dialog** with ticket choice and live total:
+**Booking dialog** with a live total. The ticket count stops at the seats left, so it can never be over-booked from the form:
 
-![Book dialog](docs/screenshots/05-book-dialog.png)
+| | |
+|---|---|
+| ![Book dialog](docs/screenshots/05-book-dialog.png) | ![Ticket limit](docs/screenshots/15-ticket-limit.png) |
 
-**My Bookings** (confirmed and cancelled bookings; Cancel only where allowed) and the **cancel confirmation**:
+**My Bookings** (confirmed, cancelled and started bookings; Cancel only where allowed) and the **cancel confirmation**:
 
 ![My bookings](docs/screenshots/06-my-bookings.png)
 ![Cancel confirmation](docs/screenshots/07-cancel-confirmation.png)
 
-**Admin** - manage events, and the add-event form:
+**Admin: manage events** - every action sits in a three-dot menu on the row:
 
-![Admin events](docs/screenshots/08-admin-events.png)
-![Admin event form](docs/screenshots/09-admin-event-form.png)
+| | |
+|---|---|
+| ![Admin events](docs/screenshots/08-admin-events.png) | ![Row actions menu](docs/screenshots/12-admin-row-menu.png) |
+
+**Admin: event details** - sales summary and every booking with the user who made it, filterable by status and searchable by name or email:
+
+![Event details](docs/screenshots/13-admin-event-details.png)
+
+**Admin: add event** form and the compact date and time picker:
+
+| | |
+|---|---|
+| ![Admin event form](docs/screenshots/09-admin-event-form.png) | ![Date picker](docs/screenshots/14-date-picker.png) |
 
 **Mobile** layout and menu:
 
@@ -124,8 +139,8 @@ npm run dev              # http://localhost:5173, proxies /api to the server
 
 If the server runs on a different port, start the client with `API_PROXY_TARGET=http://localhost:4100 npm run dev`.
 
-Open http://localhost:5173, register an account, and sign in. Sign in with the admin credentials from
-your `.env` to see **Manage events**.
+Open http://localhost:5173, register an account, and sign in. To see **Manage events** and the event details
+page, sign in as the admin you created with `npm run db:seed-admin` (see [Admin account](#admin-account)).
 
 ### Other commands
 
@@ -252,7 +267,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 ## Testing
 
 - **348 tests, all passing:** 156 server (Jest, Supertest, real MongoDB) and 192 client (Vitest, React
-  Testing Library). Coverage: server 97.9% statements / 99.4% lines; client 98.6% statements.
+  Testing Library). Coverage: server 98.4% statements / 99.2% lines; client 97.6% statements / 97.6% lines.
 - Full per-file results and how to reproduce them: **[docs/test-report.md](docs/test-report.md)**.
 - **TDD history:** for each feature the failing tests are committed first (`test(...)`, red) and the
   implementation next (`feat(...)`, green). Run `git log --oneline` to see the pattern. Two commits are
@@ -287,7 +302,7 @@ it (a `.jsonl` file, copied in before each commit and never edited or converted)
   jsdom 31, TypeScript 7 all had to be pinned back), an in-memory MongoDB that timed out while starting
   (most likely downloading its binary; switched to a throwaway database on my local MongoDB), and an encoding problem.
 - **Verification and docs:** it ran the whole app against a seeded demo database, drove a browser to capture
-  the screenshots, and generated the coverage numbers and test report.
+  the screenshots (re-taken after the UI redesign, in a throwaway database so my own data was untouched), and generated the coverage numbers and test report.
 
 ### Decisions that were mine
 
@@ -310,6 +325,11 @@ Being transparent about this matters more than a clean story:
   invalid UTF-8 and repaired every file.
 - A "session lost" test used an invented window event instead of how the code really works; it was
   rewritten to call the handler the HTTP client actually receives.
+- Its first compact date picker still showed a scrollbar: it capped the popup below its real height, and
+  only flipped it above the field when there was very little room below. I noticed it in the browser (the tests
+  only checked that a limit existed); it was fixed and the test now checks the limit is high enough.
+- I asked for a per-event chat between the admin and attendees, then decided I did not need it; it was
+  removed completely (code, tests, docs) before anything was committed, and the commits contain only the details page.
 - Its first choice of newest library versions did not run on my Node version; every one needed pinning.
 
 ### Reflection

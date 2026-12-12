@@ -1,6 +1,6 @@
 # Test Report
 
-Generated on 2026-12-11 from a clean run of both suites.
+Generated on 2026-12-12 from a clean run of both suites.
 
 | Suite  | Runner                         | Test files | Tests | Passed | Failed |
 |--------|--------------------------------|-----------:|------:|-------:|-------:|
@@ -14,8 +14,8 @@ Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
 | Suite  | Statements | Branches | Functions | Lines  |
 |--------|-----------:|---------:|----------:|-------:|
-| Server | 98.57%     | 84.41%   | 100%      | 99.43% |
-| Client | 97.36%     | 93.62%   | 91.54%    | 97.36% |
+| Server | 98.4%      | 82.53%   | 98.95%    | 99.18% |
+| Client | 97.6%      | 93.86%   | 91.74%    | 97.6%  |
 
 Not measured: `server/src/server.ts` (process entry point, excluded in `jest.config.js`) and
 `client/src/main.tsx` (the browser bootstrap). The remaining server branch gaps are default values in
