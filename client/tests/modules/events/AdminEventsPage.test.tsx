@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '@/common/api/http';
 import * as eventApi from '@/modules/events/event.api';
 import { AdminEventsPage } from '@/modules/events/AdminEventsPage';
@@ -13,6 +14,12 @@ const rock = makeEvent({ id: 'e1', code: 'RK-2027', name: 'Rock Night', venue: '
 const tech = makeEvent({ id: 'e2', code: 'TS-1', name: 'Tech Summit', venue: 'Expo Centre', category: 'conference', seatsAvailable: 0 });
 const FUTURE = '2030-05-01T18:30';
 
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <AdminEventsPage />
+    </MemoryRouter>,
+  );
 const dialog = () => screen.getByRole('dialog');
 const setDate = (value: string) => pickDate(within(dialog()).getByRole('button', { name: /date and time/i }), value);
 const type = async (label: RegExp, value: string) => {
@@ -37,8 +44,14 @@ beforeEach(() => {
 });
 
 describe('AdminEventsPage - listing', () => {
+  it('links every event to its details page', async () => {
+    renderPage();
+    expect(await screen.findByRole('link', { name: /details for rock night/i })).toHaveAttribute('href', '/admin/events/e1');
+    expect(screen.getByRole('link', { name: /details for tech summit/i })).toHaveAttribute('href', '/admin/events/e2');
+  });
+
   it('shows a table of events with code, venue, price and seats', async () => {
-    render(<AdminEventsPage />);
+    renderPage();
     expect(screen.getByRole('status')).toBeInTheDocument();
     const row = (await screen.findByText('Rock Night')).closest('tr') as HTMLElement;
     expect(within(row).getByText('RK-2027')).toBeInTheDocument();
@@ -50,12 +63,12 @@ describe('AdminEventsPage - listing', () => {
 
   it('shows empty and error states', async () => {
     api.listEvents.mockResolvedValueOnce([]);
-    const { unmount } = render(<AdminEventsPage />);
+    const { unmount } = renderPage();
     expect(await screen.findByText(/no upcoming events/i)).toBeInTheDocument();
     unmount();
 
     api.listEvents.mockRejectedValueOnce(new ApiError(500, 'Internal server error'));
-    render(<AdminEventsPage />);
+    renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('Internal server error');
   });
 });
@@ -63,7 +76,7 @@ describe('AdminEventsPage - listing', () => {
 describe('AdminEventsPage - add event', () => {
   it('creates an event from the form and refreshes the list', async () => {
     api.createEvent.mockResolvedValue(makeEvent({ id: 'e3', name: 'Jazz Evening' }));
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
 
     await userEvent.click(screen.getByRole('button', { name: /add event/i }));
@@ -92,7 +105,7 @@ describe('AdminEventsPage - add event', () => {
     ['a negative price', /ticket price/i, '-5', /price must be/i],
     ['fractional seats', /seats available/i, '10.5', /seats must be a whole number/i],
   ])('rejects %s without calling the API', async (_label, field, value, message) => {
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: /add event/i }));
     await fillValidForm();
@@ -103,7 +116,7 @@ describe('AdminEventsPage - add event', () => {
   });
 
   it('rejects a date in the past', async () => {
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: /add event/i }));
     await fillValidForm();
@@ -115,7 +128,7 @@ describe('AdminEventsPage - add event', () => {
 
   it('shows the server error (duplicate code) and keeps the form open', async () => {
     api.createEvent.mockRejectedValue(new ApiError(409, 'Event code NEW-1 already exists'));
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: /add event/i }));
     await fillValidForm();
@@ -128,7 +141,7 @@ describe('AdminEventsPage - add event', () => {
 describe('AdminEventsPage - edit event', () => {
   it('prefills the form, saves changes and refreshes', async () => {
     api.updateEvent.mockResolvedValue({ ...rock, name: 'Rock Night Reloaded' });
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit Rock Night' }));
@@ -148,7 +161,7 @@ describe('AdminEventsPage - edit event', () => {
 
   it('shows the duplicate-code error from the server', async () => {
     api.updateEvent.mockRejectedValue(new ApiError(409, 'Event code TS-1 already exists'));
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: 'Edit Rock Night' }));
     await type(/event code/i, 'TS-1');
@@ -160,7 +173,7 @@ describe('AdminEventsPage - edit event', () => {
 describe('AdminEventsPage - add seats', () => {
   it('adds seats and updates the row', async () => {
     api.addSeats.mockResolvedValue({ ...rock, seatsAvailable: 90 });
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
 
     await userEvent.click(screen.getByRole('button', { name: 'Add seats to Rock Night' }));
@@ -174,7 +187,7 @@ describe('AdminEventsPage - add seats', () => {
   });
 
   it.each([['0'], ['-3'], ['2.5'], ['']])('rejects "%s" seats without calling the API', async (value) => {
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: 'Add seats to Rock Night' }));
     await type(/seats to add/i, value);
@@ -187,7 +200,7 @@ describe('AdminEventsPage - add seats', () => {
 describe('AdminEventsPage - delete event', () => {
   it('asks for confirmation, deletes, and removes the row', async () => {
     api.deleteEvent.mockResolvedValue(undefined);
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
@@ -201,7 +214,7 @@ describe('AdminEventsPage - delete event', () => {
   });
 
   it('keeps the event when the user backs out', async () => {
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
     await userEvent.click(within(dialog()).getByRole('button', { name: /keep event/i }));
@@ -211,7 +224,7 @@ describe('AdminEventsPage - delete event', () => {
 
   it('shows the server reason when an event with bookings cannot be deleted', async () => {
     api.deleteEvent.mockRejectedValue(new ApiError(409, 'Event has bookings and cannot be deleted'));
-    render(<AdminEventsPage />);
+    renderPage();
     await screen.findByText('Rock Night');
     await userEvent.click(screen.getByRole('button', { name: 'Delete Rock Night' }));
     await userEvent.click(within(dialog()).getByRole('button', { name: /yes, delete/i }));
