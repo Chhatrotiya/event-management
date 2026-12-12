@@ -4,9 +4,9 @@ Generated on 2026-12-11 from a clean run of both suites.
 
 | Suite  | Runner                         | Test files | Tests | Passed | Failed |
 |--------|--------------------------------|-----------:|------:|-------:|-------:|
-| Server | Jest 30 + Supertest + ts-jest  | 12         | 150   | 150    | 0      |
-| Client | Vitest 3 + React Testing Library | 21       | 171   | 171    | 0      |
-| **Total** |                             | **33**     | **321** | **321** | **0** |
+| Server | Jest 30 + Supertest + ts-jest  | 13         | 156   | 156    | 0      |
+| Client | Vitest 3 + React Testing Library | 22       | 181   | 181    | 0      |
+| **Total** |                             | **35**     | **337** | **337** | **0** |
 
 Environment: Node 20.12, MongoDB 7.0.12 (local), Windows 11.
 
@@ -21,7 +21,7 @@ Not measured: `server/src/server.ts` (process entry point, excluded in `jest.con
 `client/src/main.tsx` (the browser bootstrap). The remaining server branch gaps are default values in
 the config and error-class constructors.
 
-## Server (150 tests)
+## Server (156 tests)
 
 The server tests are integration tests: they call the real Express app with Supertest and talk to a real
 MongoDB in a throwaway database (`event_management_test_<pid>`, dropped after the run). Nothing is
@@ -33,6 +33,7 @@ mocked except one deliberate failure injection.
 | `modules/auth/auth-concurrency.test.ts`           | 1  | Two parallel sign-ups with the same email: exactly one wins |
 | `modules/events/events.test.ts`                   | 39 | Admin-only CRUD, unique case-insensitive event code (409), field validation, upcoming-only listing, search filters (name, venue, category, price range, date range), add-seats rules |
 | `modules/bookings/bookings.test.ts`               | 27 | Ticket validation, price snapshot and cent rounding, seat accounting, sold-out and started-event rules, no overselling under 12 parallel requests, owner-only cancel, seats returned exactly once, `canCancel` flag |
+| `modules/bookings/event-bookings.test.ts`       | 6  | Admin list of an event's bookings with the user (no password hash), newest first, only that event, summary counts confirmed bookings only, empty event, admin-only, unknown id |
 | `modules/bookings/booking-recovery.test.ts`       | 1  | Seats are given back if the booking record cannot be saved |
 | `modules/auth/auth-cookies.test.ts`               | 21 | Tokens only in httpOnly, SameSite=Strict cookies (Secure in production) with 2h/7d lifetimes and scoped paths, none in response bodies, cookie auth, CSRF header required on cookie writes (not for Bearer), refresh rotation and cookie clearing, logout, CORS credentials |
 | `modules/auth/admin-user.test.ts`                 | 10 | The admin is a normal DB user: logs in via the usual endpoint, same 401 as unknown email, `/me` and admin-only routes, role kept on refresh and re-read from the DB, deleted admin is locked out, cannot be self-registered, **books / lists / cancels its own bookings** |
@@ -42,7 +43,7 @@ mocked except one deliberate failure injection.
 | `common/db.test.ts`                               | 1  | Test database connection helper works |
 | `app/health.test.ts`                              | 2  | Health endpoint and JSON 404 |
 
-## Client (171 tests)
+## Client (181 tests)
 
 | File                                              | Tests | What it proves |
 |---------------------------------------------------|------:|----------------|
@@ -62,11 +63,12 @@ mocked except one deliberate failure injection.
 | `modules/events/EventCard.test.tsx`               | 5  | Book button disabled when sold out or started |
 | `modules/events/EventsPage.test.tsx`              | 11 | Loading/empty/error states, live search by name or city, Filters side panel (category, price, dates) with removable chips, reset, price-range check, booking flow and refresh |
 | `modules/events/event.api.test.ts`                | 8  | Query building, inclusive date range, admin calls |
-| `modules/events/AdminEventsPage.test.tsx`         | 20 | Table, add/edit with validation, add seats, confirm-to-delete, server errors |
+| `modules/events/AdminEventsPage.test.tsx`         | 21 | Details link per event, table, add/edit with validation, add seats, confirm-to-delete, server errors |
+| `modules/events/EventDetailsPage.test.tsx`      | 8  | Event header and sales summary, bookings with user name/email, status tabs, search, empty/error states, back link |
 | `modules/events/AddSeatsDialog.test.tsx`          | 1  | Server error handling |
 | `modules/bookings/BookDialog.test.tsx`            | 10 | Ticket validation, live total, errors, accessibility, double-submit guard |
 | `modules/bookings/MyBookingsPage.test.tsx`        | 8  | Details, cancel visibility, confirm-then-cancel, errors, empty state |
-| `modules/bookings/booking.api.test.ts`            | 3  | Booking API calls |
+| `modules/bookings/booking.api.test.ts`            | 4  | Booking API calls, including the admin event bookings list |
 
 ## How these tests were written (TDD)
 

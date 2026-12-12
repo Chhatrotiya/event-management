@@ -1,5 +1,6 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { EventDocument } from '../events/event.model';
+import { toPublicEvent, PublicEvent as PublicEventSummary } from '../events/event.service';
 import { eventRepository } from '../events/event.repository';
 import { BookingDocument } from './booking.model';
 import { bookingRepository } from './booking.repository';
@@ -16,6 +17,27 @@ export interface PublicBooking {
   /** True while the booking is confirmed and its event has not started. */
   canCancel: boolean;
   event: { id: string; code: string; name: string; venue: string; category: string; date: string };
+}
+
+export interface EventBooking {
+  id: string;
+  tickets: number;
+  pricePerTicket: number;
+  totalPrice: number;
+  status: string;
+  bookedAt: string;
+  cancelledAt: string | null;
+  user: { id: string; name: string; email: string };
+}
+
+export interface EventBookingSummary {
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  /** Tickets in confirmed bookings only. */
+  ticketsSold: number;
+  /** Money from confirmed bookings only. */
+  revenue: number;
 }
 
 const hasStarted = (event: EventDocument) => event.date.getTime() <= Date.now();
@@ -44,6 +66,33 @@ export const toPublicBooking = (booking: BookingDocument, event: EventDocument):
 });
 
 export const bookingService = {
+  /** Admin view: who booked this event, with a summary. Cancelled bookings are listed but not counted in sales. */
+  async listForEvent(eventId: string): Promise<{ event: PublicEventSummary; summary: EventBookingSummary; bookings: EventBooking[] }> {
+    const event = await eventRepository.findById(eventId);
+    if (!event) throw new NotFoundError('Event not found');
+    const rows = await bookingRepository.findByEventWithUser(eventId);
+
+    const bookings: EventBooking[] = rows.map((b) => ({
+      id: b.id,
+      tickets: b.tickets,
+      pricePerTicket: b.pricePerTicket,
+      totalPrice: b.totalPrice,
+      status: b.status,
+      bookedAt: b.bookedAt.toISOString(),
+      cancelledAt: b.cancelledAt ? b.cancelledAt.toISOString() : null,
+      user: { id: b.userId?.id ?? '', name: b.userId?.name ?? 'Deleted user', email: b.userId?.email ?? '' },
+    }));
+    const confirmed = rows.filter((b) => b.status === 'confirmed');
+    const summary: EventBookingSummary = {
+      totalBookings: rows.length,
+      confirmedBookings: confirmed.length,
+      cancelledBookings: rows.length - confirmed.length,
+      ticketsSold: confirmed.reduce((sum, b) => sum + b.tickets, 0),
+      revenue: roundMoney(confirmed.reduce((sum, b) => sum + b.totalPrice, 0)),
+    };
+    return { event: toPublicEvent(event), summary, bookings };
+  },
+
   /**
    * Books tickets. Seats are reserved with one conditional atomic update (event not started AND
    * enough seats), so concurrent requests can never oversell. If saving the booking then fails,

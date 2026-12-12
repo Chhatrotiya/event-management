@@ -16,3 +16,30 @@ export interface Booking {
   canCancel: boolean;
   event: Pick<Event, 'id' | 'code' | 'name' | 'venue' | 'category' | 'date'>;
 }
+
+/** A booking as the admin sees it for one event, with the user who made it. */
+export interface EventBooking {
+  id: string;
+  tickets: number;
+  pricePerTicket: number;
+  totalPrice: number;
+  status: BookingStatus;
+  bookedAt: string;
+  cancelledAt: string | null;
+  user: { id: string; name: string; email: string };
+}
+
+export interface EventBookingSummary {
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  /** Confirmed bookings only. */
+  ticketsSold: number;
+  revenue: number;
+}
+
+export interface EventBookings {
+  event: Event;
+  summary: EventBookingSummary;
+  bookings: EventBooking[];
+}

@@ -72,4 +72,9 @@ Rules and errors:
   (409), not twice (409). Cancelling returns the tickets to the event exactly once, even if
   several cancel requests race.
 - `canCancel` is true only for confirmed bookings whose event has not started.
+- Admin only: `GET /events/:id/bookings` → 200 `{ event, summary, bookings }`. Each booking has `id, tickets,
+  pricePerTicket, totalPrice, status, bookedAt, cancelledAt, user { id, name, email }`, newest first. `summary` is
+  `{ totalBookings, confirmedBookings, cancelledBookings, ticketsSold, revenue }`; `ticketsSold` and `revenue`
+  count confirmed bookings only. Unknown event → 404, non-admin → 403.
 - An event that has bookings cannot be deleted (409 `Event has bookings and cannot be deleted`).
+

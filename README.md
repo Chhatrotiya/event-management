@@ -5,7 +5,7 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 
 - **Backend:** Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT access + refresh tokens
 - **Frontend:** React 19, TypeScript, Tailwind CSS 4, React Router, Vite
-- **Tests:** 321 automated tests (150 server, 171 client), written test-first - see [docs/test-report.md](docs/test-report.md)
+- **Tests:** 337 automated tests (156 server, 181 client), written test-first - see [docs/test-report.md](docs/test-report.md)
 - **Monorepo:** `server/`, `client/`, `docs/`, `prompts/`
 
 | Folder     | Purpose                                                        |
@@ -22,6 +22,7 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 - **Booking:** choose a ticket count; seats decrease atomically; the Book button is disabled when sold out or started
 - **My Bookings:** see every booking, cancel the ones that can still be cancelled
 - **Admin:** add, edit and delete events and add seats (role-protected on the server and in the UI)
+- **Event details (admin):** a **Details** button on every event opens a page with sales figures (tickets sold, revenue, bookings, seats left) and every booking with the user who made it (name, email, tickets, total, status, date), filterable by status and searchable by name or email
 - **Responsive UI** with loading, empty and error states, accessible dialogs and inline validation
 
 ## Screenshots
@@ -179,7 +180,7 @@ client/
     common/                    http client (cookie session + refresh), shared components and utilities
     modules/
       auth/                    context, protected routes, login and register pages
-      events/                  dashboard, filters, event card, admin page, forms
+      events/                  dashboard, filters, event card, admin page, event details page, forms
       bookings/                book dialog, My Bookings page
   tests/                       mirrors src
 ```
@@ -206,6 +207,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 | DELETE | `/api/events/:id`            | admin  | Delete an event |
 | POST   | `/api/events/:id/add-seats`  | admin  | Add seats |
 | POST   | `/api/events/:id/book`       | user   | Book tickets |
+| GET    | `/api/events/:id/bookings`  | admin  | Bookings of an event with the user and a sales summary |
 | GET    | `/api/bookings/me`           | user   | My bookings |
 | POST   | `/api/bookings/:id/cancel`   | owner  | Cancel a booking |
 
@@ -249,7 +251,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 
 ## Testing
 
-- **321 tests, all passing:** 150 server (Jest, Supertest, real MongoDB) and 171 client (Vitest, React
+- **337 tests, all passing:** 156 server (Jest, Supertest, real MongoDB) and 181 client (Vitest, React
   Testing Library). Coverage: server 97.9% statements / 99.4% lines; client 98.6% statements.
 - Full per-file results and how to reproduce them: **[docs/test-report.md](docs/test-report.md)**.
 - **TDD history:** for each feature the failing tests are committed first (`test(...)`, red) and the

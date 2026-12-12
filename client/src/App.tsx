@@ -8,6 +8,7 @@ import { PublicOnlyRoute } from '@/modules/auth/PublicOnlyRoute';
 import { RegisterPage } from '@/modules/auth/RegisterPage';
 import { MyBookingsPage } from '@/modules/bookings/MyBookingsPage';
 import { AdminEventsPage } from '@/modules/events/AdminEventsPage';
+import { EventDetailsPage } from '@/modules/events/EventDetailsPage';
 import { EventsPage } from '@/modules/events/EventsPage';
 
 /** Route table. The router itself (BrowserRouter / MemoryRouter) is supplied by the caller. */
@@ -34,6 +35,14 @@ export default function App() {
             element={
               <ProtectedRoute adminOnly>
                 <AdminEventsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="admin/events/:id"
+            element={
+              <ProtectedRoute adminOnly>
+                <EventDetailsPage />
               </ProtectedRoute>
             }
           />

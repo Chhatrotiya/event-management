@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/common/components/Button';
 import { ConfirmDialog } from '@/common/components/ConfirmDialog';
 import { Icon } from '@/common/components/Icon';
@@ -132,6 +133,14 @@ export function AdminEventsPage() {
                     </td>
                     <td className="whitespace-nowrap px-5 py-4 text-right">
                       <div className="inline-flex gap-2">
+                        <Link
+                          to={`/admin/events/${event.id}`}
+                          aria-label={`Details for ${event.name}`}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                          <Icon name="eye" className="h-3.5 w-3.5" />
+                          Details
+                        </Link>
                         <Button variant="secondary" size="sm" aria-label={`Edit ${event.name}`} onClick={() => setDialog({ kind: 'edit', event })}>
                           <Icon name="edit" className="h-3.5 w-3.5" />
                           Edit

@@ -9,6 +9,9 @@ export const bookingController = {
   listMine: async (req: Request, res: Response) => {
     res.json({ bookings: await bookingService.listForUser(req.auth!.userId) });
   },
+  listForEvent: async (req: Request, res: Response) => {
+    res.json(await bookingService.listForEvent(String(req.params.id)));
+  },
   cancel: async (req: Request, res: Response) => {
     res.json({ booking: await bookingService.cancel(req.auth!.userId, String(req.params.id)) });
   },
