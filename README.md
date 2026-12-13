@@ -5,14 +5,15 @@ them, book tickets, and cancel before the event starts. Admins manage events and
 
 - **Backend:** Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT access + refresh tokens
 - **Frontend:** React 19, TypeScript, Tailwind CSS 4, React Router, Vite
-- **Tests:** 348 automated tests (156 server, 192 client), written test-first - see [docs/test-report.md](docs/test-report.md)
+- **Tests:** 350 automated tests (156 server, 194 client), written test-first - see [docs/test-report.md](docs/test-report.md)
+- **Deployment:** two Vercel projects (serverless API + static SPA) - see [docs/deployment.md](docs/deployment.md)
 - **Monorepo:** `server/`, `client/`, `docs/`, `prompts/`
 
 | Folder     | Purpose                                                        |
 |------------|----------------------------------------------------------------|
 | `server/`  | REST API, migrations and the server test suite                 |
 | `client/`  | Single-page app and the client test suite                      |
-| `docs/`    | [API reference](docs/api.md), [test report](docs/test-report.md), screenshots |
+| `docs/`    | [API reference](docs/api.md), [test report](docs/test-report.md), [Vercel deployment](docs/deployment.md), screenshots |
 | `prompts/` | AI chat history, exactly as the tool saved it (unmodified)     |
 
 ## Features
@@ -137,7 +138,9 @@ npm install
 npm run dev              # http://localhost:5173, proxies /api to the server
 ```
 
-If the server runs on a different port, start the client with `API_PROXY_TARGET=http://localhost:4100 npm run dev`.
+The client reads `client/.env` (copy it from `client/.env.example`; it works unchanged). `API_PROXY_TARGET` is where the
+dev server proxies `/api` (default `http://localhost:4000`; change it if the server runs on another port), and `VITE_API_URL`
+is the API base URL for the browser, which you should leave empty so requests stay same-origin (see [Deployment](#deployment)).
 
 Open http://localhost:5173, register an account, and sign in. To see **Manage events** and the event details
 page, sign in as the admin you created with `npm run db:seed-admin` (see [Admin account](#admin-account)).
@@ -171,12 +174,25 @@ afterwards, so your development data is never touched.
 - **`db:seed-admin` says the email is already registered as a normal user.** Pick another `ADMIN_EMAIL`.
 - **`JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set`.** Copy `.env.example` to `.env` and fill in both secrets.
 
+## Deployment
+
+Both apps deploy to Vercel as two projects (full guide: **[docs/deployment.md](docs/deployment.md)**):
+
+- **Backend** (`server/`, preset *Other*): `server/api/index.ts` wraps the Express app as a serverless function and
+  `server/vercel.json` routes `/api/*` to it. It needs a MongoDB Atlas database and the same variables as
+  `.env.example` (`MONGODB_URI`, both JWT secrets, `NODE_ENV=production`, `CORS_ORIGIN`).
+- **Frontend** (`client/`, preset *Vite*, no environment variables): `client/vercel.json` rewrites `/api/*` to the
+  backend, so the `SameSite=Strict` auth cookies stay first-party, and rewrites every other route to `index.html`,
+  so refreshing a deep link does not 404. `client/public/.htaccess` gives Apache hosts the same single-page-app fallback.
+- After the first deploy run `npm run db:migrate` and `npm run db:seed-admin` locally against the Atlas database.
+
 ## Project structure
 
 Both apps are organised by feature module, with shared code in `common/`.
 
 ```
 server/
+  api/index.ts, vercel.json    Vercel serverless entry and routing (deployment only)
   migrations/                  index creation + legacy admin cleanup (migrate-mongo)
   src/
     app.ts, server.ts          Express app factory / process entry point
@@ -192,7 +208,7 @@ client/
   src/
     App.tsx, main.tsx          route table / bootstrap
     app/                       navbar, layout, 404 page
-    common/                    http client (cookie session + refresh), shared components and utilities
+    common/                    http client (cookie session + refresh), env config, shared components and utilities
     modules/
       auth/                    context, protected routes, login and register pages
       events/                  dashboard, filters, event card, admin page, event details page, forms
@@ -266,7 +282,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 
 ## Testing
 
-- **348 tests, all passing:** 156 server (Jest, Supertest, real MongoDB) and 192 client (Vitest, React
+- **350 tests, all passing:** 156 server (Jest, Supertest, real MongoDB) and 194 client (Vitest, React
   Testing Library). Coverage: server 98.4% statements / 99.2% lines; client 97.6% statements / 97.6% lines.
 - Full per-file results and how to reproduce them: **[docs/test-report.md](docs/test-report.md)**.
 - **TDD history:** for each feature the failing tests are committed first (`test(...)`, red) and the
@@ -275,7 +291,7 @@ Full reference with request/response shapes: [docs/api.md](docs/api.md).
 
 ## Not done
 
-- No live deployment (the optional bonus).
+- Deployment is configured for Vercel (see [docs/deployment.md](docs/deployment.md)); the serverless backend has cold starts and no rate limiting.
 - No pagination on event lists; the data set the brief implies is small.
 - No password reset or email verification (outside the brief).
 
@@ -331,6 +347,12 @@ Being transparent about this matters more than a clean story:
 - I asked for a per-event chat between the admin and attendees, then decided I did not need it; it was
   removed completely (code, tests, docs) before anything was committed, and the commits contain only the details page.
 - Its first choice of newest library versions did not run on my Node version; every one needed pinning.
+- Its first Vercel setup for the backend failed: it told me to keep the *Express* preset (which expects an exported app
+  entry) and did not account for Vercel requiring an output directory after the `build` script. I pasted the build
+  log, and the fix was the *Other* preset plus a placeholder `server/public` output directory.
+- It also first suggested deploying the two apps on separate domains, which would have broken the `SameSite=Strict`
+  cookies; the `/api` rewrite in `client/vercel.json` keeps everything on one origin. When I set `CORS_ORIGIN` to
+  localhost and the deployed site still worked, it explained why: the browser never makes a cross-origin call.
 
 ### Reflection
 

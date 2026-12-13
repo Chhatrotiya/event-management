@@ -3,6 +3,7 @@
 | File | What it is |
 |------|------------|
 | [api.md](api.md) | REST API reference: auth cookies and CSRF, events, bookings (including the admin event bookings list), error rules |
+| [deployment.md](deployment.md) | Deploying the backend and frontend to Vercel: files, environment variables, steps and troubleshooting |
 | [test-report.md](test-report.md) | Test counts per file, coverage, how the tests were written (TDD) and how to reproduce them |
 | [screenshots/](screenshots) | Screenshots of the redesigned UI used in the main [README](../README.md) |
 
