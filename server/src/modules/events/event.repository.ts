@@ -34,7 +34,7 @@ export const eventRepository = {
   findByIds: (ids: string[]) => EventModel.find({ _id: { $in: ids } }),
 
   /**
-   * Atomically takes 	ickets seats, but only if the event has not started and has enough seats.
+   * Atomically takes `tickets` seats, but only if the event has not started and has enough seats.
    * Returns the updated event, or null if the condition failed (nothing is changed then).
    */
   reserveSeats: (id: string, tickets: number) =>

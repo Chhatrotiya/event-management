@@ -3,6 +3,8 @@
 A full-stack event ticket booking app built as a TDD kata: browse upcoming events, search and filter
 them, book tickets, and cancel before the event starts. Admins manage events and seats.
 
+**Live demo:** frontend <https://event-management-two-opal.vercel.app/> | API health check <https://event-management-server-ochre.vercel.app/api/health>
+
 - **Backend:** Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT access + refresh tokens
 - **Frontend:** React 19, TypeScript, Tailwind CSS 4, React Router, Vite
 - **Tests:** 350 automated tests (156 server, 194 client), written test-first - see [docs/test-report.md](docs/test-report.md)
