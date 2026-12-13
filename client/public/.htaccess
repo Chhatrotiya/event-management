@@ -1,0 +1,11 @@
+# SPA fallback for Apache: serve index.html for any URL that is not a real file or directory,
+# so deep links such as /events/123 or a page refresh do not return 404.
+# Requires mod_rewrite and "AllowOverride All" for this directory.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
