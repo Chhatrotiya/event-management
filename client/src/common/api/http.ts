@@ -1,3 +1,5 @@
+import { apiUrl } from '@/common/config/env';
+
 export interface FieldError {
   field: string;
   message: string;
@@ -43,7 +45,7 @@ async function send(path: string, { method = 'GET', body }: HttpOptions) {
   const version = sessionVersion;
 
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       method,
       headers,
       credentials: 'include',
